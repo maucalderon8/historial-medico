@@ -4,6 +4,9 @@ import './app.css';
 import App from './App.svelte';
 import { initSync } from './lib/sync.svelte.js';
 import { startReminders } from './lib/notify.js';
+import { applyTheme } from './lib/theme.js';
+
+applyTheme();
 
 navigator.storage?.persist?.().catch(() => {});
 

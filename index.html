@@ -13,6 +13,10 @@
     <meta name="theme-color" content="#f3f2ee" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#121514" media="(prefers-color-scheme: dark)" />
     <meta name="format-detection" content="telephone=no" />
+    <script>
+      // Apply the saved light/dark choice before the page paints, so it doesn't flash.
+      try { var t = localStorage.getItem('salud.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
     <link rel="manifest" href="/manifest.webmanifest" />

@@ -6,6 +6,10 @@
   import { canNotify, notifyOn, askNotify } from '../lib/notify.js';
   import Account from './Account.svelte';
   import CalendarLink from './CalendarLink.svelte';
+  import { getTheme, setTheme } from '../lib/theme.js';
+
+  let theme = $state(getTheme());
+  $effect(() => setTheme(theme));
 
   const standalone = typeof window !== 'undefined' && (window.navigator.standalone || matchMedia('(display-mode: standalone)').matches);
   let notif = $state(notifyOn());
@@ -70,6 +74,14 @@
 
 {#if sync.cloud}<Account />{/if}
 {#if sync.cloud && sync.loggedIn}<CalendarLink />{/if}
+
+<h3>Apariencia</h3>
+<div class="seg theme">
+  {#each [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']] as [k, l] (k)}
+    <button class:on={theme === k} onclick={() => (theme = k)}>{l}</button>
+  {/each}
+</div>
+<p class="note">Automático sigue el modo claro u oscuro de tu celular.</p>
 
 <h3>Avisos</h3>
 <div class="list">
