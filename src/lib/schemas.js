@@ -170,7 +170,6 @@ export const SCHEMAS = {
       { k: 'email', label: 'Correo', type: 'email' },
       { k: 'direccion', label: 'Consultorios', type: 'textarea', ph: 'Una dirección por renglón', hint: 'Si atiende en varios lugares, escribe cada dirección en su propio renglón.' },
       { k: 'horario', label: 'Horario de atención', type: 'text', ph: 'L–V 9 a 14 h' },
-      { k: 'asistente', label: 'Asistente / recepción', type: 'text' },
       { k: 'notas', label: 'Notas', type: 'textarea' }
     ],
     defaults: () => ({ color: db.doctores.length % 8 }),
@@ -194,7 +193,7 @@ export const SCHEMAS = {
     },
     detail: (d) => [
       ['Especialidad', d.especialidad], ['Calificación', d.rating && stars(d.rating)], ['Celular', celOf(d)], ['Correo', d.email],
-      [dirsOf(d).length > 1 ? 'Consultorios' : 'Consultorio', d.direccion], ['Horario', d.horario], ['Asistente', d.asistente], ['Notas', d.notas]
+      [dirsOf(d).length > 1 ? 'Consultorios' : 'Consultorio', d.direccion], ['Horario', d.horario], ['Notas', d.notas]
     ],
     actions: (d) => [
       { icon: 'plus', label: 'Agendar cita', run: () => openSheet('citas', null, { preset: { doctor: d.id } }) },
