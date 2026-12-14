@@ -20,9 +20,9 @@
   const TABS = [
     { id: 'inicio', label: 'Inicio', icon: 'inicio', add: 'citas', view: Inicio },
     sec('citas', 'Agenda con tus doctores', 'var(--c0)'),
-    sec('doctores', 'Contacto y próximas citas', 'var(--c6)'),
     sec('estudios', 'Por hacer y resultados', 'var(--c2)'),
     sec('medicamentos', 'Lo que tomas y recetas', 'var(--c1)'),
+    sec('doctores', 'Contacto y próximas citas', 'var(--c6)'),
     sec('archivos', 'Estudios y recetas', 'var(--c3)'),
     { id: 'perfil', label: 'Mi perfil', icon: 'perfil', add: null, view: Perfil, hint: 'Alergias, sangre, emergencia', tint: 'var(--ink-2)' }
   ];
