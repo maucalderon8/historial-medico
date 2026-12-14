@@ -16,8 +16,9 @@
 
   const f = $derived(s.filters?.find((x) => x.id === filter) || s.filters?.[0]);
   const showDoc = $derived(db.doctores.length > 1 && s.fields.some((x) => x.type === 'doctor'));
+  const all = $derived(s.items ? s.items() : db[kind]);
   const items = $derived.by(() => {
-    let list = db[kind].filter((it) => !f || f.fn(it));
+    let list = all.filter((it) => !f || f.fn(it));
     if (doc) list = list.filter((it) => it.doctor === doc);
     if (q.trim()) {
       const n = norm(q);
@@ -36,7 +37,7 @@
     }
     return out;
   });
-  const counts = $derived(Object.fromEntries((s.filters || []).map((x) => [x.id, db[kind].filter(x.fn).length])));
+  const counts = $derived(Object.fromEntries((s.filters || []).map((x) => [x.id, all.filter(x.fn).length])));
 
   function check(it) {
     if (kind === 'recordatorios') it.hecho ? patchItem(kind, it.id, { hecho: false }) : completeReminder(it);
@@ -51,7 +52,7 @@
       {/each}
     </div>
   {/if}
-  {#if db[kind].length > 5 || q}
+  {#if all.length > 5 || q}
     <label class="search"><Icon name="search" size={18} /><input type="search" bind:value={q} placeholder="Buscar en {s.label.toLowerCase()}" /></label>
   {/if}
   {#if showDoc}
@@ -71,7 +72,7 @@
     <div class="big"><Icon name={s.icon} size={30} /></div>
     {#if q || doc}
       <b>Sin resultados</b>Prueba con otra búsqueda.
-    {:else if db[kind].length}
+    {:else if all.length}
       <b>Nada por aquí</b>{f?.label ? `No hay ${s.label.toLowerCase()} en “${f.label}”.` : ''}
     {:else}
       <b>Aún no tienes {s.label.toLowerCase()}</b>
@@ -82,8 +83,8 @@
   {#each groups as g (g.label)}
     {#if g.label}<h2 class="section-title">{g.label}<small>{g.items.length}</small></h2>{/if}
     <div class="list-card" class:first={!g.label}>
-      {#each g.items as it (it.id)}
-        <Item r={s.row(it)} onclick={() => openSheet('detail', it, { kind })} oncheck={() => check(it)} />
+      {#each g.items as it ((it._kind || kind) + it.id)}
+        <Item r={s.row(it)} onclick={() => openSheet('detail', it, { kind: it._kind || kind })} oncheck={() => check(it)} />
       {/each}
     </div>
   {/each}

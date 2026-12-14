@@ -49,6 +49,8 @@ export const medLabel = (m) => (m.tipo === 'otro' && m.nombre ? m.nombre : MEDIC
 
 const ESTADO_CITA = { pendiente: ['Confirmada', 'info'], confirmada: ['Confirmada', 'info'], realizada: ['Realizada', 'good'], cancelada: ['Cancelada', 'bad'] };
 const ESTADO_EST = { pendiente: ['Por hacer', 'warn'], agendado: ['Agendado', 'info'], realizado: ['Esperando resultados', ''], entregado: ['Resultados listos', 'good'] };
+const DOC_ESTUDIO = ['analisis', 'imagen', 'informe'];
+const docFecha = (a) => (a._kind === 'medicamentos' ? a.inicio : a.fecha) || '';
 const TIPO_DOC = { analisis: ['flask', 'Análisis'], receta: ['receta', 'Receta'], imagen: ['scan', 'Imagen'], informe: ['file-text', 'Informe'], factura: ['receipt', 'Factura'], otro: ['clip', 'Otro'] };
 
 export function citaIcs(c) {
@@ -306,21 +308,29 @@ export const SCHEMAS = {
       { k: 'notas', label: 'Notas', type: 'textarea' }
     ],
     defaults: () => ({ fecha: todayStr(), tipo: 'analisis' }),
+    // The list also shows the files attached to estudios (resultados) and medicamentos (recetas).
+    items: () => [
+      ...db.archivos,
+      ...db.estudios.filter((e) => e.fileId).map((e) => ({ ...e, _kind: 'estudios' })),
+      ...db.medicamentos.filter((m) => m.fileId).map((m) => ({ ...m, _kind: 'medicamentos' }))
+    ],
     filters: [
       { id: 'todos', label: 'Todos', fn: () => true },
-      { id: 'analisis', label: 'Análisis', fn: (a) => a.tipo === 'analisis' },
-      { id: 'receta', label: 'Recetas', fn: (a) => a.tipo === 'receta' },
-      { id: 'otros', label: 'Otros', fn: (a) => a.tipo !== 'analisis' && a.tipo !== 'receta' }
+      { id: 'estudios', label: 'Estudios', fn: (a) => a._kind === 'estudios' || (!a._kind && DOC_ESTUDIO.includes(a.tipo)) },
+      { id: 'recetas', label: 'Recetas', fn: (a) => a._kind === 'medicamentos' || (!a._kind && a.tipo === 'receta') }
     ],
-    sort: (a, b) => (b.fecha || '').localeCompare(a.fecha || ''),
-    group: (a) => (a.fecha ? a.fecha.slice(0, 4) : 'Sin fecha'),
+    sort: (a, b) => docFecha(b).localeCompare(docFecha(a)),
+    group: (a) => (docFecha(a) ? docFecha(a).slice(0, 4) : 'Sin fecha'),
     title: (a) => a.titulo,
-    row: (a) => ({
-      icon: TIPO_DOC[a.tipo]?.[0] || 'clip', tint: tintOf(a.doctor),
-      title: a.titulo,
-      sub: join(TIPO_DOC[a.tipo]?.[1], dateShort(a.fecha), doctorName(a.doctor)),
-      clip: !!a.fileId
-    }),
+    row: (a) =>
+      a._kind === 'estudios' ? { icon: 'flask', tint: tintOf(a.doctor), title: a.nombre, sub: join('Resultado de estudio', dateShort(a.fecha), doctorName(a.doctor)), clip: true }
+      : a._kind === 'medicamentos' ? { icon: 'receta', tint: tintOf(a.doctor), title: `Receta: ${a.nombre}`, sub: join('Medicina', dateShort(a.inicio), doctorName(a.doctor)), clip: true }
+      : {
+          icon: TIPO_DOC[a.tipo]?.[0] || 'clip', tint: tintOf(a.doctor),
+          title: a.titulo,
+          sub: join(TIPO_DOC[a.tipo]?.[1], dateShort(a.fecha), doctorName(a.doctor)),
+          clip: !!a.fileId
+        },
     detail: (a) => [['Tipo', TIPO_DOC[a.tipo]?.[1]], ['Fecha', dateLong(a.fecha)], ['Doctor', doctorName(a.doctor)], ['Notas', a.notas]],
     actions: () => []
   },
