@@ -164,8 +164,8 @@ export const SCHEMAS = {
       { k: 'especialidad', label: 'Especialidad', type: 'pick', opts: ESPECIALIDADES, ph: 'Escribe la especialidad' },
       { k: 'rating', label: 'Calificación', type: 'stars' },
       { k: 'color', label: 'Color (para reconocer sus citas)', type: 'color' },
-      { k: 'celular', label: 'Celular', type: 'tel', ph: '55 1234 5678', hint: 'Lo usamos para llamar y para WhatsApp.' },
-      { k: 'email', label: 'Correo', type: 'email' },
+      { k: 'celular', label: 'Celular', type: 'tel', half: 1, ph: '55 1234 5678' },
+      { k: 'email', label: 'Correo', type: 'email', half: 2 },
       { k: 'direccion', label: 'Consultorios', type: 'textarea', ph: 'Una dirección por renglón', hint: 'Si atiende en varios lugares, escribe cada dirección en su propio renglón.' },
       { k: 'horario', label: 'Horario de atención', type: 'text', ph: 'L–V 9 a 14 h' },
       { k: 'notas', label: 'Notas', type: 'textarea' }
