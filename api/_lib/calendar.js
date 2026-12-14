@@ -71,7 +71,7 @@ function event({ uid, stamp, date, time, minutes = 60, title, location, notes, r
 
 export async function buildFeed() {
   const q = await db();
-  const rows = await q(`select kind, id, data, updated_at from salud_records where kind in ('citas','doctores','estudios','recordatorios','medicamentos')`);
+  const rows = await q(`select kind, id, data, updated_at from salud_records where kind in ('citas','doctores','estudios','recordatorios')`);
   const by = (k) => rows.filter((r) => r.kind === k);
   const docs = new Map(by('doctores').map((r) => [r.id, r.data]));
   const stampOf = (r) => new Date(r.updated_at).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
@@ -102,11 +102,6 @@ export async function buildFeed() {
     const p = r.data;
     if (p.hecho || !DATE.test(p.fecha || '')) continue;
     ev.push(...event({ uid: `pendiente-${r.id}`, stamp: stampOf(r), date: p.fecha, time: p.hora, minutes: 15, title: p.titulo, notes: p.notas, repeat: p.repetir }));
-  }
-  for (const r of by('medicamentos')) {
-    const m = r.data;
-    if (!m.activo || !DATE.test(m.resurtir || '')) continue;
-    ev.push(...event({ uid: `resurtir-${r.id}`, stamp: stampOf(r), date: m.resurtir, title: `Resurtir: ${m.nombre}`, notes: join(m.dosis, m.frecuencia) }));
   }
 
   return [

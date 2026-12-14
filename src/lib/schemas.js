@@ -251,7 +251,6 @@ export const SCHEMAS = {
       { k: 'doctor', label: 'Recetado por', type: 'doctor' },
       { k: 'inicio', label: 'Inicio', type: 'date', half: 1 },
       { k: 'fin', label: 'Termina', type: 'date', half: 2, hint: 'Vacío si es permanente' },
-      { k: 'resurtir', label: 'Resurtir / comprar antes de', type: 'date' },
       { k: 'activo', label: 'Lo estoy tomando', type: 'check' },
       { k: 'notas', label: 'Indicaciones', type: 'textarea', ph: 'No mezclar con…, efectos secundarios' },
       { k: 'file', label: 'Foto o PDF de la receta', type: 'file' }
@@ -264,13 +263,12 @@ export const SCHEMAS = {
     sort: (a, b) => (b.activo ? 1 : 0) - (a.activo ? 1 : 0) || a.nombre.localeCompare(b.nombre),
     title: (m) => m.nombre,
     row: (m) => {
-      const r = daysTo(m.resurtir);
       const ended = m.fin && m.fin < todayStr();
       return {
         icon: 'medicamentos', tint: tintOf(m.doctor),
         title: m.nombre,
         sub: join(m.dosis, m.frecuencia, m.horario),
-        badge: !m.activo || ended ? ['Suspendido', ''] : m.resurtir && r <= 5 ? [r < 0 ? 'Resurtir ya' : `Resurtir ${rel(m.resurtir)}`, r < 0 ? 'bad' : 'warn'] : null,
+        badge: !m.activo || ended ? ['Suspendido', ''] : null,
         done: !m.activo || ended,
         clip: !!m.fileId
       };
@@ -278,10 +276,9 @@ export const SCHEMAS = {
     detail: (m) => [
       ['Dosis', m.dosis], ['Frecuencia', m.frecuencia], ['Horarios', m.horario], ['Para', m.para],
       ['Recetó', doctorName(m.doctor)], ['Desde', dateLong(m.inicio)], ['Hasta', m.fin ? dateLong(m.fin) : m.activo ? 'Permanente' : ''],
-      ['Resurtir', m.resurtir && `${dateLong(m.resurtir)} (${rel(m.resurtir)})`], ['Indicaciones', m.notas]
+      ['Indicaciones', m.notas]
     ],
     actions: (m) => [
-      m.activo && { icon: 'check', label: 'Ya lo resurtí', run: () => openSheet('medicamentos', m, { preset: { resurtir: addDays(todayStr(), 30) } }) },
       m.activo && { icon: 'x', label: 'Lo suspendí', run: () => patchItem('medicamentos', m.id, { activo: false, fin: m.fin || todayStr() }) },
       !m.activo && { icon: 'check', label: 'Lo volví a tomar', run: () => patchItem('medicamentos', m.id, { activo: true, fin: '' }) }
     ]

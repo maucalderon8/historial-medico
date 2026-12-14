@@ -46,9 +46,6 @@ function check() {
     if (d === 1 && hm >= '09:00') fire(`c1:${c.id}:${c.fecha}`, 'Cita mañana', `${who} · ${time12(c.hora)}`);
     if (d === 0) fire(`c0:${c.id}:${c.fecha}`, 'Cita hoy', `${who} · ${time12(c.hora)}`);
   }
-  for (const m of db.medicamentos) {
-    if (m.activo && m.resurtir && daysTo(m.resurtir) <= 3) fire(`m:${m.id}:${m.resurtir}`, 'Resurtir medicamento', `${m.nombre}: ${m.resurtir === t ? 'hoy' : 'en pocos días'}`);
-  }
   try {
     localStorage.setItem(SEEN_KEY, JSON.stringify([...s].slice(-400)));
   } catch {}

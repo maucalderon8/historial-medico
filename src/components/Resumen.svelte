@@ -1,15 +1,13 @@
 <script>
   // Printable summary to take to a consultation.
   import { db, doctorName } from '../lib/db.svelte.js';
-  import { PERFIL_FIELDS, MEDICIONES, medLabel, EST_PEND, CITA_ACTIVA, celOf } from '../lib/schemas.js';
-  import { todayStr, dateLong, dateShort, daysTo, age, time12 } from '../lib/format.js';
+  import { PERFIL_FIELDS, MEDICIONES, medLabel } from '../lib/schemas.js';
+  import { todayStr, dateLong, dateShort, age } from '../lib/format.js';
   import Icon from './Icon.svelte';
 
   const p = db.perfil;
   const perfil = PERFIL_FIELDS.filter((f) => p[f.k]).map((f) => [f.label, f.k === 'nacimiento' ? `${dateLong(p[f.k])} (${age(p[f.k])} años)` : p[f.k]]);
   const meds = db.medicamentos.filter((m) => m.activo && !(m.fin && m.fin < todayStr()));
-  const est = db.estudios.filter(EST_PEND);
-  const citas = db.citas.filter((c) => CITA_ACTIVA(c) && c.fecha >= todayStr()).sort((a, b) => a.fecha.localeCompare(b.fecha));
   const last = {};
   for (const m of db.mediciones.filter((x) => x.tipo === 'peso').sort((a, b) => (b.fecha + (b.hora || '')).localeCompare(a.fecha + (a.hora || '')))) last[medLabel(m)] ||= m;
 </script>
@@ -30,17 +28,8 @@
     {#if meds.length}<table><tbody><tr><th>Medicamento</th><th>Dosis</th><th>Frecuencia</th><th>Recetó</th></tr>{#each meds as m}<tr><td>{m.nombre}{m.para ? ` (${m.para})` : ''}</td><td>{m.dosis}</td><td>{m.frecuencia}</td><td>{doctorName(m.doctor)}</td></tr>{/each}</tbody></table>{:else}<p class="none">Ninguno</p>{/if}
   </section>
 
-  <section><h2>Mis doctores</h2>
-    {#if db.doctores.length}<table><tbody>{#each db.doctores as d}<tr><td>{d.nombre}</td><td>{d.especialidad}</td><td>{celOf(d)}</td></tr>{/each}</tbody></table>{:else}<p class="none">—</p>{/if}
-  </section>
 
-  <section><h2>Próximas citas</h2>
-    {#if citas.length}<table><tbody>{#each citas as c}<tr><td>{dateShort(c.fecha)} {time12(c.hora)}</td><td>{doctorName(c.doctor)}</td><td>{c.motivo}</td></tr>{/each}</tbody></table>{:else}<p class="none">Ninguna</p>{/if}
-  </section>
 
-  <section><h2>Estudios pendientes</h2>
-    {#if est.length}<table><tbody>{#each est as e}<tr><td>{e.nombre}</td><td>{doctorName(e.doctor)}</td><td>{e.limite ? `antes del ${dateShort(e.limite)}` : ''}</td></tr>{/each}</tbody></table>{:else}<p class="none">Ninguno</p>{/if}
-  </section>
 
   <section><h2>Peso</h2>
     {#if Object.keys(last).length}<table><tbody>{#each Object.entries(last) as [l, m]}<tr><td>{l}</td><td>{m.valor} {MEDICIONES[m.tipo]?.unit || ''}</td><td>{dateShort(m.fecha)}</td></tr>{/each}</tbody></table>{:else}<p class="none">—</p>{/if}

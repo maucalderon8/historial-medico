@@ -4,6 +4,9 @@
   import { dayLabel, rel, time12 } from '../lib/format.js';
   import Icon from '../components/Icon.svelte';
   import Mediciones from './Mediciones.svelte';
+  import GlobalSearch from '../components/GlobalSearch.svelte';
+
+  let q = $state('');
 
   const t = $derived(ui.today);
   const citas = $derived(db.citas.filter((c) => CITA_ACTIVA(c) && c.fecha >= t).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || ''))));
@@ -18,6 +21,9 @@
   let verHechos = $state(false);
 </script>
 
+<div class="search-wrap"><GlobalSearch bind:q /></div>
+
+{#if !q.trim()}
 <div class="dash-grid">
   <div class="col">
     <h2 class="section-title"><span>Próximas citas <small>{citas.length || ''}</small></span><button class="more" onclick={() => openSheet('citas')}>+ Agregar</button></h2>
@@ -94,8 +100,11 @@
     <Mediciones />
   </div>
 </div>
+{/if}
 
 <style>
+  .search-wrap { margin: 4px 0 8px; }
+  @media (min-width: 1000px) { .search-wrap { max-width: 640px; } }
   .more { font-size: 14px; font-weight: 700; color: var(--accent); text-transform: none; letter-spacing: 0; }
   .dash-grid > .col > .section-title:first-child { margin-top: 6px; }
 

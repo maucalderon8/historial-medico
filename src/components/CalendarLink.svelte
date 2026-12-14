@@ -52,7 +52,7 @@
     </div>
   </div>
   <p class="note">
-    Tus citas, estudios agendados, pendientes con fecha y medicinas por resurtir aparecen en un calendario “Mi Salud”.
+    Tus citas, estudios agendados, y pendientes con fecha aparecen en un calendario “Mi Salud”.
     Se actualiza solo; Google tarda unas horas en reflejar los cambios. Edita siempre aquí, no en Google.
     Conéctalo desde la computadora: después aparece también en tu celular.
   </p>
