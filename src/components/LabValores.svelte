@@ -15,7 +15,7 @@
   <div class="empty">
     <div class="big"><Icon name="flask" size={30} /></div>
     <b>Aún no hay valores</b>
-    Sube el PDF o foto del resultado de un estudio y sus valores (glucosa, colesterol…) se llenan solos. Aquí verás cómo cambian.
+    Al registrar un estudio hecho, agrega sus valores (glucosa, colesterol…) en "Valores del resultado" y aquí verás cómo cambian.
   </div>
 {:else}
   <div class="list-card">

@@ -75,7 +75,7 @@
 </div>
 
 <section class="analisis">
-  <h2 class="section-title">Mis análisis <button class="more" onclick={() => openSheet('estudios', null, { preset: { estado: 'realizado' } })}>+ Subir resultado</button></h2>
+  <h2 class="section-title">Mis análisis <button class="more" onclick={() => openSheet('estudios', null, { preset: { estado: 'realizado' } })}>+ Agregar estudio</button></h2>
   <MisAnalisis />
 </section>
 

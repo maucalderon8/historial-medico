@@ -18,7 +18,7 @@
 {#if !series.length}
   <button class="card quiet" onclick={() => openSheet('estudios', null, { preset: { estado: 'realizado' } })}>
     <span class="big"><Icon name="flask" size={22} /></span>
-    <span><b>Sube el resultado de un estudio</b><small>Del PDF o la foto se leen tus valores (glucosa, colesterol…) y aquí verás tabla y gráficas de cómo cambian.</small></span>
+    <span><b>Registra los valores de tus estudios</b><small>Anota en cada estudio sus valores (glucosa, colesterol…) y aquí verás tabla y gráficas de cómo cambian.</small></span>
   </button>
 {:else}
   <div class="card tbl-card">

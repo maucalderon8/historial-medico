@@ -3,8 +3,6 @@
   import { db } from '../lib/db.svelte.js';
   import { COLORS, ANALITOS, unidadDe } from '../lib/schemas.js';
   import Icon from './Icon.svelte';
-  import { canExtract, extractFrom, mergeValores } from '../lib/extract.js';
-  import { getFile } from '../lib/files.js';
 
   let { fields, values = {}, onsave, ondelete = null, saveLabel = 'Guardar', onnewdoctor = null } = $props();
 
@@ -64,37 +62,7 @@
     file = e.currentTarget.files?.[0] || null;
     // A document's title can come from the file name.
     if (file && fields.some((f) => f.k === 'titulo') && !v.titulo) v.titulo = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
-    // A lab result is read right away, so its values fill themselves in.
-    if (file && extractField && canExtract()) readValues();
   };
-
-  // ── Values read from the attached file with AI ──
-  const extractField = fields.find((f) => f.type === 'valores' && f.extract);
-  let reading = $state(false);
-  let readMsg = $state('');
-  async function readValues() {
-    if (reading) return;
-    reading = true;
-    readMsg = '';
-    try {
-      const blob = file || (await getFile(v.fileId))?.blob;
-      if (!blob) throw new Error('No se encontró el archivo');
-      const r = await extractFrom(blob);
-      if (!r.valores?.length) {
-        readMsg = 'No encontré valores numéricos en el archivo.';
-        return;
-      }
-      v[extractField.k] = mergeValores(v[extractField.k], r.valores);
-      if (!v.fecha && r.fecha) v.fecha = r.fecha;
-      if (!v.nombre && r.nombre) v.nombre = r.nombre;
-      if ('estado' in v || fields.some((f) => f.k === 'estado')) v.estado = 'realizado';
-      readMsg = `Listo: ${r.valores.length} ${r.valores.length === 1 ? 'valor leído' : 'valores leídos'}. Revísalos antes de guardar.`;
-    } catch (err) {
-      readMsg = err.message || 'No se pudo leer el archivo';
-    } finally {
-      reading = false;
-    }
-  }
 </script>
 
 <form onsubmit={submit}>
@@ -105,12 +73,6 @@
           {@const rows = v[f.k]}
           <div class="field">
             <span class="label">{f.label}</span>
-            {#if f.extract && (file || v.fileId)}
-              <button type="button" class="read" disabled={reading} onclick={readValues}>
-                <Icon name="flask" size={17} />{reading ? 'Leyendo el archivo…' : rows.length ? 'Volver a leer del archivo' : 'Leer valores del archivo'}
-              </button>
-            {/if}
-            {#if readMsg}<small class="hint read-msg">{readMsg}</small>{/if}
             {#each rows as x, i (i)}
               <div class="val-row" title={x.r ? `Referencia: ${x.r}` : undefined}>
                 <input class="input" list="analitos" placeholder="Glucosa, colesterol…" bind:value={x.n} onchange={() => !x.u && (x.u = unidadDe(x.n))} />
@@ -120,7 +82,7 @@
               </div>
             {/each}
             <button type="button" class="add-val" onclick={() => rows.push({ n: '', v: '', u: '' })}><Icon name="plus" size={16} />Agregar valor</button>
-            <small class="hint">{f.extract ? 'Se llenan solos al subir el PDF o foto del resultado. ' : ''}Verás cómo cambian en Mi perfil y en Estudios → Valores.</small>
+            <small class="hint">Verás cómo cambian en Mi perfil y en Estudios → Valores.</small>
             <datalist id="analitos">{#each ANALITOS as [n]}<option value={n}></option>{/each}</datalist>
           </div>
         {:else if f.type === 'check'}
@@ -214,9 +176,6 @@
   .row2 .check { margin-top: 44px; }
   .val-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, .8fr) 36px; gap: 6px; margin-bottom: 6px; }
   .val-row .input { padding-left: 12px; padding-right: 8px; }
-  .read { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 46px; margin-bottom: 8px; border-radius: var(--r-sm); font-size: 15px; font-weight: 700; color: #fff; background: var(--accent); }
-  .read:disabled { opacity: .7; }
-  .read-msg { margin: -2px 2px 10px; color: var(--ink); }
   .rm { display: grid; place-items: center; color: var(--muted); border-radius: 10px; }
   .add-val { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--accent); background: var(--accent-soft); }
   .row2.narrow1 { grid-template-columns: 96px minmax(0, 1fr); }
