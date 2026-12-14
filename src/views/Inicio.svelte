@@ -1,7 +1,7 @@
 <script>
   import { db, ui, openSheet, setTab, doctorOf, patchItem } from '../lib/db.svelte.js';
-  import { CITA_ACTIVA, tintOf, completeReminder, celOf, telHref, waHref, SCHEMAS } from '../lib/schemas.js';
-  import { dayLabel, dateMed, rel, time12 } from '../lib/format.js';
+  import { CITA_ACTIVA, tintOf, completeReminder, SCHEMAS } from '../lib/schemas.js';
+  import { rel, time12 } from '../lib/format.js';
   import Icon from '../components/Icon.svelte';
   import Mediciones from './Mediciones.svelte';
   import GlobalSearch from '../components/GlobalSearch.svelte';
@@ -10,9 +10,10 @@
 
   const t = $derived(ui.today);
   const citas = $derived(db.citas.filter((c) => CITA_ACTIVA(c) && c.fecha >= t).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || ''))));
-  const next = $derived(citas[0]);
-  const nextDoc = $derived(next && doctorOf(next.doctor));
-  const isToday = $derived(next?.fecha === t);
+  // Same-size rows: today's citas first (highlighted), then up to 4 in total.
+  const hoy = $derived(citas.filter((c) => c.fecha === t));
+  const despues = $derived(citas.filter((c) => c.fecha !== t).slice(0, Math.max(0, 4 - hoy.length)));
+  const shown = $derived(hoy.length + despues.length);
 
   // Pendientes: to-dos with or without a date. Overdue and dated first.
   const P = SCHEMAS.recordatorios;
@@ -27,42 +28,22 @@
 <div class="dash-grid">
   <div class="col">
     <h2 class="section-title"><span>Próximas citas <small>{citas.length || ''}</small></span><button class="more" onclick={() => openSheet('citas')}>+ Agregar</button></h2>
-    {#if next}
-      <div class="card citas-box" style:--t={tintOf(next.doctor)}>
-        <button class="next" onclick={() => openSheet('detail', next, { kind: 'citas' })}>
-          {#if isToday}
-            <span class="tag today"><i class="dot"></i>Hoy{next.hora ? ` · ${time12(next.hora)}` : ''}</span>
-          {:else}
-            <span class="tag">Próxima · {rel(next.fecha)}</span>
-          {/if}
-          <span class="who">{nextDoc?.nombre || next.motivo || 'Cita'}</span>
-          {#if nextDoc?.especialidad || (nextDoc && next.motivo)}<span class="sub">{[nextDoc?.especialidad, nextDoc && next.motivo].filter(Boolean).join(' · ')}</span>{/if}
-          <span class="when">
-            <span><Icon name="calendar" size={17} />{isToday ? dateMed(next.fecha) : dayLabel(next.fecha)}{next.hora ? `, ${time12(next.hora)}` : ''}</span>
-            {#if next.lugar}<span><Icon name={next.lugar === 'Videollamada' ? 'chat' : next.lugar === 'Llamada' ? 'phone' : 'map'} size={17} />{next.lugar}</span>{/if}
-          </span>
-          {#if next.preguntas}<span class="qs"><Icon name="chat" size={15} />{next.preguntas.split('\n').filter(Boolean).length} pregunta(s) para el doctor</span>{/if}
-        </button>
-        {#if celOf(nextDoc)}
-          <div class="under">
-            <a class="pill" href={telHref(nextDoc)}><Icon name="phone" size={17} />Llamar</a>
-            <a class="pill" href={waHref(nextDoc)} target="_blank" rel="noopener"><Icon name="chat" size={17} />WhatsApp</a>
-          </div>
-        {:else}<span class="gap"></span>{/if}
-        {#if citas.length > 1}
-          <div class="later">
-            <span class="later-h">Después</span>
-            {#each citas.slice(1, 4) as c (c.id)}
+    {#if citas.length}
+      <div class="card citas-box">
+        {#each [['Hoy', hoy], ['Después', despues]] as [label, list] (label)}
+          {#if list.length}
+            <span class="grp" class:today={label === 'Hoy'}>{#if label === 'Hoy'}<i class="dot"></i>{/if}{label}</span>
+            {#each list as c (c.id)}
               {@const d = doctorOf(c.doctor)}
-              <button class="lc" style:--t={tintOf(c.doctor)} onclick={() => openSheet('detail', c, { kind: 'citas' })}>
+              <button class="lc" class:today={label === 'Hoy'} style:--t={tintOf(c.doctor)} onclick={() => openSheet('detail', c, { kind: 'citas' })}>
                 <span class="cal"><small>{new Date(c.fecha + 'T00:00').toLocaleDateString('es-MX', { month: 'short' }).replace('.', '')}</small><b>{+c.fecha.slice(8)}</b></span>
-                <span class="mt"><b>{d?.nombre || c.motivo || 'Cita'}</b><small>{[time12(c.hora), d?.especialidad, d && c.motivo].filter(Boolean).join(' · ')}</small></span>
-                <span class="rel">{rel(c.fecha)}</span>
+                <span class="mt"><b>{d?.nombre || c.motivo || 'Cita'}</b><small>{[label !== 'Hoy' && time12(c.hora), d?.especialidad, c.lugar].filter(Boolean).join(' · ')}</small></span>
+                {#if label === 'Hoy'}<span class="badge today-b">{c.hora ? time12(c.hora) : 'Hoy'}</span>{:else}<span class="rel">{rel(c.fecha)}</span>{/if}
               </button>
             {/each}
-            {#if citas.length > 4}<button class="all" onclick={() => setTab('citas')}>Ver las {citas.length} citas</button>{/if}
-          </div>
-        {/if}
+          {/if}
+        {/each}
+        {#if citas.length > shown}<button class="all" onclick={() => setTab('citas')}>Ver las {citas.length} citas</button>{/if}
       </div>
     {:else}
       <button class="card quiet-box" onclick={() => openSheet('citas')}>
@@ -113,35 +94,26 @@
   .more { font-size: 14px; font-weight: 700; color: var(--accent); text-transform: none; letter-spacing: 0; }
   .dash-grid > .col > .section-title:first-child { margin-top: 6px; }
 
-  .citas-box { padding: 0; overflow: hidden; position: relative; background: linear-gradient(150deg, color-mix(in srgb, var(--t) 14%, var(--card)), var(--card) 60%); }
-  .citas-box::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--t); }
-  .next { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: 20px 20px 4px 24px; text-align: left; }
-  .tag { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 99px; font-size: 12.5px; font-weight: 700; letter-spacing: .02em; background: color-mix(in srgb, var(--t) 16%, var(--card)); color: color-mix(in srgb, var(--t) 75%, var(--ink)); }
-  .tag.today { background: var(--t); color: #fff; text-transform: uppercase; letter-spacing: .06em; }
-  .tag .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.8s ease-in-out infinite; }
+  .citas-box { padding: 4px 0; overflow: hidden; }
+  .grp { display: flex; align-items: center; gap: 7px; padding: 10px 18px 2px; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .grp.today { color: var(--accent); }
+  .grp .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.8s ease-in-out infinite; }
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-  @media (prefers-reduced-motion: reduce) { .tag .dot { animation: none; } }
-  .later-h { display: block; padding: 10px 24px 0; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
-  .later-h + .lc { padding-top: 8px; }
-  .who { font-size: 24px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; margin-top: 2px; }
-  .when { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; font-size: 14.5px; font-weight: 600; }
-  .when span { display: flex; align-items: flex-start; gap: 8px; }
-  .when :global(svg) { color: var(--t); flex: none; margin-top: 1px; }
-  .qs { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
-  .under { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 14px 20px 18px 24px; }
-  .under .pill { justify-content: center; gap: 6px; padding: 0 6px; min-width: 0; font-size: 14px; white-space: nowrap; background: var(--card); }
-  .under .pill :global(svg) { flex: none; }
-  .gap { display: block; height: 16px; }
-  .later { border-top: 1px solid var(--line); background: var(--card); }
-  .lc { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 18px 12px 24px; text-align: left; }
+  @media (prefers-reduced-motion: reduce) { .grp .dot { animation: none; } }
+  .lc { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 18px; text-align: left; }
   .lc + .lc { border-top: 1px solid var(--line); }
+  .lc.today { background: color-mix(in srgb, var(--t) 9%, var(--card)); }
+  .lc.today::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 4px 4px 0; background: var(--t); }
   .cal { width: 40px; height: 44px; border-radius: 12px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; background: color-mix(in srgb, var(--t) 14%, var(--card)); }
   .cal small { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: color-mix(in srgb, var(--t) 80%, var(--ink)); }
   .cal b { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  .lc.today .cal { background: var(--t); }
+  .lc.today .cal small, .lc.today .cal b { color: #fff; }
   .mt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .mt b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mt small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rel { font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; flex: none; }
+  .today-b { flex: none; background: var(--t); color: #fff; }
 
   .quiet-box { display: flex !important; align-items: center; gap: 14px; width: 100%; text-align: left; }
   .quiet-box b { display: block; font-size: 15px; }
@@ -159,8 +131,7 @@
   .txt b { font-size: 15px; font-weight: 600; line-height: 1.3; }
   .txt small { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
   .all { width: 100%; padding: 11px 16px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-align: left; border-top: 1px solid var(--line); }
-  .later .all { padding-left: 24px; }
   button.card { transition: transform .12s var(--ease); }
-  button.card:active, .next:active, .lc:active { transform: scale(.99); }
+  button.card:active, .lc:active { transform: scale(.99); }
   @media (hover: hover) and (pointer: fine) { .lc:hover, .ag:hover { background: var(--card-2); } button.card:hover { box-shadow: var(--shadow), 0 0 0 1px var(--base); } }
 </style>
