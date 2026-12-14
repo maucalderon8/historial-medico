@@ -134,7 +134,7 @@
   .hint { display: block; font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
   .check { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 14px; margin-top: 18px; border-radius: var(--r-sm); background: var(--card-2); font-weight: 600; font-size: 15px; cursor: pointer; }
   .row2 .check { margin-top: 44px; }
-  .check input { width: 22px; height: 22px; accent-color: var(--ink); }
+  .check input { width: 22px; height: 22px; accent-color: var(--accent); }
   .seg { grid-auto-columns: minmax(0, 1fr); }
   .seg button { font-size: 13px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .colors { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -143,11 +143,11 @@
   .other { margin-top: 8px; }
   .stars { display: flex; align-items: center; gap: 2px; }
   .stars button { font-size: 32px; line-height: 1; width: 42px; height: 44px; color: var(--base); transition: transform .12s var(--ease), color .12s; }
-  .stars button.on { color: #f5b301; }
+  .stars button.on { color: var(--warn); }
   .stars button:active { transform: scale(.88); }
   .stars small { margin-left: 10px; color: var(--muted); font-size: 13px; font-weight: 600; }
   .range { display: flex; align-items: center; gap: 14px; }
-  .range input { flex: 1; accent-color: var(--ink); height: 32px; }
+  .range input { flex: 1; accent-color: var(--accent); height: 32px; }
   .range b { font-size: 22px; min-width: 52px; text-align: right; }
   .range small { font-size: 13px; color: var(--muted); }
   .file { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 64px; padding: 10px 14px; border-radius: var(--r-sm); border: 1.5px dashed var(--base); background: var(--card-2); cursor: pointer; }

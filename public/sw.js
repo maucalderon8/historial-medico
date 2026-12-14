@@ -1,5 +1,5 @@
 // Offline support: network-first for pages (so updates arrive), cache-first for hashed assets.
-const CACHE = 'salud-v2';
+const CACHE = 'salud-v3';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

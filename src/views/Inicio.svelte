@@ -176,16 +176,15 @@
 
     <h2 class="section-title">Registro rápido</h2>
     <div class="quick">
-      <button class="card q" onclick={() => openSheet('citas')}><span>🩺</span>Cita</button>
-      <button class="card q" onclick={() => openSheet('mediciones')}><span>📈</span>Medición</button>
-      <button class="card q" onclick={() => openSheet('archivos')}><span>📁</span>Documento</button>
-      <button class="card q" onclick={() => openSheet('recordatorios')}><span>✅</span>Pendiente</button>
+      {#each [['citas', 'citas', 'Cita', 'var(--c0)'], ['mediciones', 'mediciones', 'Medición', 'var(--c2)'], ['archivos', 'archivos', 'Documento', 'var(--c3)'], ['recordatorios', 'check', 'Pendiente', 'var(--c6)']] as [k, ic, l, c]}
+        <button class="card q" style:--t={c} onclick={() => openSheet(k)}><span><Icon name={ic} size={21} /></span>{l}</button>
+      {/each}
     </div>
   </div>
 </div>
 
 <style>
-  .hello { font-size: 15px; font-weight: 600; color: var(--ink-2); margin: 2px 4px 14px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .hello { font-size: 16px; font-weight: 700; color: var(--ink); margin: 2px 4px 14px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
   .hello span { font-weight: 500; font-size: 13.5px; color: var(--muted); }
   button.card { display: block; width: 100%; text-align: left; transition: transform .12s var(--ease); }
   button.card:active { transform: scale(.985); }
@@ -216,7 +215,7 @@
   .nudge { display: flex !important; gap: 12px; align-items: center; margin-top: 14px; padding: 14px 16px; background: color-mix(in srgb, var(--warn) 14%, var(--card)); font-size: 14px; }
   .nudge :global(svg) { color: color-mix(in srgb, var(--warn) 60%, var(--ink)); flex: none; }
 
-  .more { font-size: 13px; font-weight: 600; color: var(--ink-2); text-transform: none; letter-spacing: 0; }
+  .more { font-size: 14px; font-weight: 700; color: var(--accent); text-transform: none; letter-spacing: 0; }
   .agenda .day { padding: 10px 0 6px; }
   .dl { display: block; padding: 0 16px 4px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
   .ag { display: flex; align-items: center; gap: 12px; padding: 7px 16px; }
@@ -245,6 +244,6 @@
 
   .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .q { display: flex !important; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px; margin: 0 !important; font-size: 12.5px; font-weight: 600; text-align: center !important; }
-  .q span { font-size: 24px; }
+  .q span { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; color: color-mix(in srgb, var(--t) 80%, var(--ink)); background: color-mix(in srgb, var(--t) 15%, var(--card)); margin-bottom: 4px; }
   @media (hover: hover) and (pointer: fine) { button.card:hover { box-shadow: var(--shadow), 0 0 0 1px var(--base); } .mini:hover { background: var(--card-2); } }
 </style>

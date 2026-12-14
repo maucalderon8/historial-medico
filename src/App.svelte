@@ -172,7 +172,7 @@
   }
   .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .back { flex-basis: 100%; display: flex; align-items: center; gap: 2px; height: 26px; margin-left: -6px; font-size: 15px; font-weight: 600; color: var(--ink-2); }
-  h1 { flex: 1; font-size: 32px; font-weight: 800; letter-spacing: -0.035em; }
+  h1 { flex: 1; font-size: 32px; font-weight: 800; letter-spacing: -0.03em; }
   .sync { display: grid; place-items: center; width: 20px; }
   .icon-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-2); background: var(--card); box-shadow: 0 0 0 1px var(--ring); }
 
@@ -188,7 +188,7 @@
     width: 60px; height: 60px; border-radius: 50%;
     background: var(--accent); color: var(--on-accent);
     display: grid; place-items: center;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--accent) 55%, transparent);
     transition: transform 0.15s var(--ease), box-shadow .15s;
   }
   .fab:active { transform: scale(0.9); }
@@ -210,7 +210,7 @@
   }
   .tabs > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); transition: color 0.2s, background .15s; }
   .tabs > button span { font-size: 10.5px; font-weight: 600; letter-spacing: 0.01em; }
-  .tabs > button.on { color: var(--ink); }
+  .tabs > button.on { color: var(--accent); }
   .brand, .side-foot, .side-only { display: none !important; }
 
   .toast {
@@ -248,7 +248,7 @@
     }
     .tabs > button span, .side-foot button span { font-size: 14.5px; font-weight: 600; letter-spacing: 0; }
     .tabs > button:hover, .side-foot button:hover { background: var(--card-2); color: var(--ink); }
-    .tabs > button.on { background: var(--card-2); color: var(--ink); box-shadow: 0 0 0 1px var(--ring); }
+    .tabs > button.on { background: var(--accent-soft); color: var(--accent); }
     .side-foot { display: block !important; margin-top: auto; padding-top: 16px; }
     .side-foot button { display: flex; align-items: center; }
     .kbd { font-size: 11.5px; color: var(--muted); padding: 12px 12px 0; line-height: 2; }
@@ -264,7 +264,7 @@
       bottom: 28px; right: 28px; width: auto; height: 52px; padding: 0 20px 0 16px; border-radius: 999px;
       display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px;
     }
-    .fab:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3); }
+    .fab:hover { transform: translateY(-2px); box-shadow: 0 14px 32px -6px color-mix(in srgb, var(--accent) 65%, transparent); }
     .fab kbd { background: color-mix(in srgb, var(--on-accent) 16%, transparent); color: var(--on-accent); box-shadow: none; }
     .toast { top: 20px; }
   }

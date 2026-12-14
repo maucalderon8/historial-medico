@@ -19,17 +19,17 @@
 
 <svg viewBox="0 0 {W} {H}" role="img" aria-label="Tendencia">
   <defs>
-    <linearGradient id="g-a" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--c0)" stop-opacity=".22" /><stop offset="1" stop-color="var(--c0)" stop-opacity="0" /></linearGradient>
+    <linearGradient id="g-a" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".22" /><stop offset="1" stop-color="var(--accent)" stop-opacity="0" /></linearGradient>
   </defs>
   {#each ticks as t}
     <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--grid)" stroke-dasharray="3 5" />
     <text x={L - 8} y={y(t) + 4} text-anchor="end">{fmt(t)}</text>
   {/each}
   {#if !hasB}<path d={area('a')} fill="url(#g-a)" />{/if}
-  <path d={path('a')} fill="none" stroke="var(--c0)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+  <path d={path('a')} fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
   {#if hasB}<path d={path('b')} fill="none" stroke="var(--c1)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />{/if}
   {#each points as p, i}
-    {#if Number.isFinite(p.a)}<circle cx={x(i)} cy={y(p.a)} r={i === points.length - 1 ? 5 : 3} fill="var(--c0)" stroke="var(--card)" stroke-width="2" />{/if}
+    {#if Number.isFinite(p.a)}<circle cx={x(i)} cy={y(p.a)} r={i === points.length - 1 ? 5 : 3} fill="var(--accent)" stroke="var(--card)" stroke-width="2" />{/if}
     {#if Number.isFinite(p.b)}<circle cx={x(i)} cy={y(p.b)} r={i === points.length - 1 ? 5 : 3} fill="var(--c1)" stroke="var(--card)" stroke-width="2" />{/if}
   {/each}
   <text x={L} y={H - 6}>{dateShort(points[0].d)}</text>
