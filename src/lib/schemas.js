@@ -214,7 +214,6 @@ export const SCHEMAS = {
       { k: 'estado', label: 'Estado', type: 'seg', opts: [['agendado', 'Agendado'], ['realizado', 'Hecho']] },
       { k: 'fecha', label: 'Fecha', type: 'date', half: 1 },
       { k: 'hora', label: 'Hora', type: 'time', half: 2 },
-      { k: 'laboratorio', label: 'Laboratorio', type: 'text' },
       { k: 'preparacion', label: 'Preparación', type: 'text', ph: 'Ayuno de 8 h, vejiga llena…' },
       { k: 'resultados', label: 'Resultados / valores importantes', type: 'textarea' },
       { k: 'file', label: 'Resultado (PDF o foto)', type: 'file' }
@@ -241,12 +240,12 @@ export const SCHEMAS = {
     },
     detail: (e) => [
       ['Pedido por', doctorName(e.doctor)], ['Estado', ESTADO_EST[e.estado]?.[0]],
-      ['Fecha', join(dateLong(e.fecha), time12(e.hora))], ['Laboratorio', e.laboratorio],
+      ['Fecha', join(dateLong(e.fecha), time12(e.hora))],
       ['Preparación', e.preparacion], ['Resultados', e.resultados]
     ],
     actions: (e) => [
       EST_PEND(e) && !e.fecha && { icon: 'calendar', label: 'Poner fecha', run: () => openSheet('estudios', e) },
-      EST_PEND(e) && e.fecha && { icon: 'calendar-add', label: 'A mi calendario', run: () => downloadIcs({ id: e.id, title: `Estudio: ${e.nombre}`, date: e.fecha, time: e.hora, location: e.laboratorio, notes: e.preparacion ? `Preparación: ${e.preparacion}` : '', alarms: [1440, 60] }) },
+      EST_PEND(e) && e.fecha && { icon: 'calendar-add', label: 'A mi calendario', run: () => downloadIcs({ id: e.id, title: `Estudio: ${e.nombre}`, date: e.fecha, time: e.hora, notes: e.preparacion ? `Preparación: ${e.preparacion}` : '', alarms: [1440, 60] }) },
       EST_PEND(e) && { icon: 'check', label: 'Ya me lo hice', run: () => patchItem('estudios', e.id, { estado: 'realizado', fecha: e.fecha || todayStr() }) },
       !EST_PEND(e) && !e.fileId && { icon: 'file', label: 'Subir resultado', run: () => openSheet('estudios', e) }
     ]
@@ -448,7 +447,7 @@ export function agenda(days = 14) {
   const until = addDays(t, days);
   const out = [];
   for (const c of db.citas) if (CITA_ACTIVA(c) && c.fecha >= t && c.fecha <= until) out.push({ kind: 'citas', it: c, date: c.fecha, time: c.hora, icon: 'doctores', title: doctorName(c.doctor) || c.motivo || 'Cita', sub: join(doctorOf(c.doctor)?.especialidad, c.motivo), tint: tintOf(c.doctor) });
-  for (const e of db.estudios) if (EST_PEND(e) && e.fecha && e.fecha >= t && e.fecha <= until) out.push({ kind: 'estudios', it: e, date: e.fecha, time: e.hora, icon: 'estudios', title: e.nombre, sub: join(e.laboratorio, e.preparacion && `Prep.: ${e.preparacion}`), tint: tintOf(e.doctor) });
+  for (const e of db.estudios) if (EST_PEND(e) && e.fecha && e.fecha >= t && e.fecha <= until) out.push({ kind: 'estudios', it: e, date: e.fecha, time: e.hora, icon: 'estudios', title: e.nombre, sub: join(e.preparacion && `Prep.: ${e.preparacion}`), tint: tintOf(e.doctor) });
   return out.sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
 }
 export { CITA_ACTIVA, EST_PEND };

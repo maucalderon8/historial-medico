@@ -93,7 +93,7 @@ export async function buildFeed() {
     if (!DATE.test(e.fecha || '')) continue;
     ev.push(...event({
       uid: `estudio-${r.id}`, stamp: stampOf(r), date: e.fecha, time: e.hora, minutes: 45,
-      title: `Estudio: ${e.nombre}`, location: e.laboratorio,
+      title: `Estudio: ${e.nombre}`,
       notes: [docs.get(e.doctor)?.nombre && `Lo pidió: ${docs.get(e.doctor).nombre}`, e.preparacion && `Preparación: ${e.preparacion}`].filter(Boolean).join('\n')
     }));
   }
