@@ -1,7 +1,7 @@
 <script>
   // Printable summary to take to a consultation.
   import { db, doctorName } from '../lib/db.svelte.js';
-  import { PERFIL_FIELDS, MEDICIONES, medLabel, EST_PEND, CITA_ACTIVA } from '../lib/schemas.js';
+  import { PERFIL_FIELDS, MEDICIONES, medLabel, EST_PEND, CITA_ACTIVA, celOf } from '../lib/schemas.js';
   import { todayStr, dateLong, dateShort, daysTo, age, time12 } from '../lib/format.js';
   import Icon from './Icon.svelte';
 
@@ -32,7 +32,7 @@
   </section>
 
   <section><h2>Mis doctores</h2>
-    {#if db.doctores.length}<table><tbody>{#each db.doctores as d}<tr><td>{d.nombre}</td><td>{d.especialidad}</td><td>{d.telefono}</td></tr>{/each}</tbody></table>{:else}<p class="none">—</p>{/if}
+    {#if db.doctores.length}<table><tbody>{#each db.doctores as d}<tr><td>{d.nombre}</td><td>{d.especialidad}</td><td>{celOf(d)}</td></tr>{/each}</tbody></table>{:else}<p class="none">—</p>{/if}
   </section>
 
   <section><h2>Próximas citas</h2>

@@ -14,6 +14,21 @@ const EST_PEND = (e) => e.estado === 'pendiente' || e.estado === 'agendado';
 const dt = (it) => (it.fecha || '9999') + (it.hora || '');
 const join = (...xs) => xs.filter(Boolean).join(' · ');
 
+export const ESPECIALIDADES = [
+  'Medicina general', 'Medicina interna', 'Cardiología', 'Endocrinología', 'Gastroenterología', 'Neumología',
+  'Nefrología', 'Neurología', 'Psiquiatría', 'Psicología', 'Dermatología', 'Oftalmología', 'Otorrinolaringología',
+  'Ginecología', 'Urología', 'Traumatología y ortopedia', 'Reumatología', 'Oncología', 'Hematología',
+  'Alergología', 'Infectología', 'Geriatría', 'Pediatría', 'Cirugía general', 'Nutrición', 'Fisioterapia',
+  'Odontología', 'Medicina del deporte'
+];
+export const celOf = (d) => d?.celular || d?.whatsapp || d?.telefono || '';
+export const telHref = (d) => `tel:${celOf(d).replace(/[^\d+]/g, '')}`;
+export const waHref = (d) => {
+  const n = celOf(d).replace(/\D/g, '');
+  return `https://wa.me/${(n.length === 10 ? '52' : '') + n}`;
+};
+export const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+
 export const MEDICIONES = {
   peso: { label: 'Peso', unit: 'kg', emoji: '⚖️' },
   presion: { label: 'Presión arterial', unit: 'mmHg', emoji: '❤️', ph: '120/80' },
@@ -135,10 +150,10 @@ export const SCHEMAS = {
     label: 'Doctores', one: 'doctor', new: 'Nuevo doctor', icon: 'doctores', emoji: '🩺',
     fields: [
       { k: 'nombre', label: 'Nombre', type: 'text', req: true, ph: 'Dra. Ana López' },
-      { k: 'especialidad', label: 'Especialidad', type: 'text', ph: 'Cardiología, endocrinología…' },
+      { k: 'especialidad', label: 'Especialidad', type: 'pick', opts: ESPECIALIDADES, ph: 'Escribe la especialidad' },
+      { k: 'rating', label: 'Calificación', type: 'stars' },
       { k: 'color', label: 'Color (para reconocer sus citas)', type: 'color' },
-      { k: 'telefono', label: 'Teléfono', type: 'tel', half: 1 },
-      { k: 'whatsapp', label: 'WhatsApp', type: 'tel', half: 2, ph: 'Si es otro número' },
+      { k: 'celular', label: 'Celular', type: 'tel', ph: '55 1234 5678', hint: 'Lo usamos para llamar y para WhatsApp.' },
       { k: 'email', label: 'Correo', type: 'email' },
       { k: 'direccion', label: 'Dirección del consultorio', type: 'text' },
       { k: 'horario', label: 'Horario de atención', type: 'text', ph: 'L–V 9 a 14 h' },
@@ -146,6 +161,9 @@ export const SCHEMAS = {
       { k: 'notas', label: 'Notas', type: 'textarea' }
     ],
     defaults: () => ({ color: db.doctores.length % 8 }),
+    // Older records had separate teléfono and WhatsApp fields: fold them into one celular.
+    load: (d) => ({ ...d, celular: celOf(d) }),
+    beforeSave: (v) => { v.telefono = v.whatsapp = undefined; },
     sort: (a, b) => a.nombre.localeCompare(b.nombre),
     title: (d) => d.nombre,
     row: (d) => {
@@ -155,19 +173,19 @@ export const SCHEMAS = {
         initials: d.nombre.replace(/^(dra?\.?\s+)/i, '').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase(),
         tint: COLORS[d.color ?? 0],
         title: d.nombre,
-        sub: join(d.especialidad, pend && `${pend} estudio${pend > 1 ? 's' : ''} pendiente${pend > 1 ? 's' : ''}`),
+        sub: join(d.rating && stars(d.rating), d.especialidad, pend && `${pend} estudio${pend > 1 ? 's' : ''} pendiente${pend > 1 ? 's' : ''}`),
         side: next ? dateShort(next.fecha) : '',
         sideSub: next ? 'próxima cita' : 'sin cita'
       };
     },
     detail: (d) => [
-      ['Especialidad', d.especialidad], ['Teléfono', d.telefono], ['WhatsApp', d.whatsapp], ['Correo', d.email],
+      ['Especialidad', d.especialidad], ['Calificación', d.rating && stars(d.rating)], ['Celular', celOf(d)], ['Correo', d.email],
       ['Consultorio', d.direccion], ['Horario', d.horario], ['Asistente', d.asistente], ['Notas', d.notas]
     ],
     actions: (d) => [
       { icon: 'plus', label: 'Agendar cita', run: () => openSheet('citas', null, { preset: { doctor: d.id, lugar: d.direccion || '' } }) },
-      d.telefono && { icon: 'phone', label: 'Llamar', href: `tel:${d.telefono.replace(/\s/g, '')}` },
-      (d.whatsapp || d.telefono) && { icon: 'chat', label: 'WhatsApp', href: `https://wa.me/${((d.whatsapp || d.telefono).replace(/\D/g, '').length === 10 ? '52' : '') + (d.whatsapp || d.telefono).replace(/\D/g, '')}` },
+      celOf(d) && { icon: 'phone', label: 'Llamar', href: telHref(d) },
+      celOf(d) && { icon: 'chat', label: 'WhatsApp', href: waHref(d) },
       d.email && { icon: 'mail', label: 'Correo', href: `mailto:${d.email}` },
       d.direccion && { icon: 'map', label: 'Cómo llegar', href: `https://maps.google.com/?q=${encodeURIComponent(d.direccion)}` },
       { icon: 'flask', label: 'Pedir estudio', run: () => openSheet('estudios', null, { preset: { doctor: d.id } }) }

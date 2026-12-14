@@ -6,7 +6,8 @@
 
   let { kind, item = null, preset = {} } = $props();
   const s = SCHEMAS[kind];
-  const values = { ...(item ? {} : s.defaults?.() || {}), ...(item || {}), ...preset };
+  const base = { ...(item ? {} : s.defaults?.() || {}), ...(item || {}), ...preset };
+  const values = s.load ? s.load(base) : base;
 
   async function save(v, file) {
     if (file) {
@@ -18,6 +19,7 @@
       }
     }
     for (const k of Object.keys(v)) if (typeof v[k] === 'string') v[k] = v[k].trim();
+    s.beforeSave?.(v);
     const req = s.fields.find((f) => f.req && !v[f.k]);
     if (req) return toast(`Falta: ${req.label}`);
     const id = saveItem(kind, v);

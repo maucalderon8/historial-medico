@@ -1,6 +1,6 @@
 <script>
   import { db, ui, openSheet, setTab, doctorOf, patchItem } from '../lib/db.svelte.js';
-  import { agenda, CITA_ACTIVA, EST_PEND, tintOf, completeReminder, citaIcs, streak } from '../lib/schemas.js';
+  import { agenda, CITA_ACTIVA, EST_PEND, tintOf, completeReminder, citaIcs, streak, celOf, telHref, waHref } from '../lib/schemas.js';
   import { todayStr, dateLong, dayLabel, daysTo, rel, time12, dateShort } from '../lib/format.js';
   import Icon from '../components/Icon.svelte';
 
@@ -68,7 +68,7 @@
       </button>
       <div class="actions under">
         <button class="pill" onclick={() => citaIcs(next)}><Icon name="calendar-add" size={17} />A mi calendario</button>
-        {#if nextDoc?.telefono}<a class="pill" href="tel:{nextDoc.telefono.replace(/\s/g, '')}"><Icon name="phone" size={17} />Llamar</a>{/if}
+        {#if celOf(nextDoc)}<a class="pill" href={telHref(nextDoc)}><Icon name="phone" size={17} />Llamar</a><a class="pill" href={waHref(nextDoc)} target="_blank" rel="noopener"><Icon name="chat" size={17} />WhatsApp</a>{/if}
       </div>
     {:else if !empty}
       <button class="card next none" onclick={() => openSheet('citas')}>

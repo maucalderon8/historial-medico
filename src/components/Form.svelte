@@ -8,6 +8,12 @@
   let v = $state({ ...values });
   let file = $state(null);
   let busy = $state(false);
+  // 'pick' fields whose user chose "Otra…" and types their own value.
+  let other = $state({});
+  function pick(k, val) {
+    other[k] = val === '__otra';
+    v[k] = val === '__otra' ? '' : val;
+  }
 
   // Fields marked half: 1 and half: 2 sit side by side.
   const rows = $derived.by(() => {
@@ -55,6 +61,23 @@
               <select class="input" bind:value={v[f.k]}>
                 {#each f.opts as [k, l]}<option value={k}>{l}</option>{/each}
               </select>
+            {:else if f.type === 'pick'}
+              {@const custom = v[f.k] && !f.opts.includes(v[f.k])}
+              <select class="input" value={other[f.k] || custom ? '__otra' : v[f.k] || ''} onchange={(e) => pick(f.k, e.currentTarget.value)}>
+                <option value="">— Elegir —</option>
+                {#each f.opts as o}<option value={o}>{o}</option>{/each}
+                <option value="__otra">Otra…</option>
+              </select>
+              {#if other[f.k] || custom}
+                <input class="input other" bind:value={v[f.k]} placeholder={f.ph} />
+              {/if}
+            {:else if f.type === 'stars'}
+              <div class="stars" role="radiogroup" aria-label={f.label}>
+                {#each [1, 2, 3, 4, 5] as n}
+                  <button type="button" role="radio" aria-checked={v[f.k] === n} aria-label="{n} de 5" class:on={(v[f.k] || 0) >= n} onclick={() => (v[f.k] = v[f.k] === n ? 0 : n)}>★</button>
+                {/each}
+                <small>{v[f.k] ? ['Mala', 'Regular', 'Buena', 'Muy buena', 'Excelente'][v[f.k] - 1] : 'Sin calificar'}</small>
+              </div>
             {:else if f.type === 'doctor'}
               <select class="input" bind:value={v[f.k]}>
                 <option value="">— Sin doctor —</option>
@@ -117,6 +140,12 @@
   .colors { display: flex; gap: 10px; flex-wrap: wrap; }
   .colors button { width: 34px; height: 34px; border-radius: 50%; background: var(--c); transition: transform .12s var(--ease); }
   .colors button.on { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--c); transform: scale(1.05); }
+  .other { margin-top: 8px; }
+  .stars { display: flex; align-items: center; gap: 2px; }
+  .stars button { font-size: 32px; line-height: 1; width: 42px; height: 44px; color: var(--base); transition: transform .12s var(--ease), color .12s; }
+  .stars button.on { color: #f5b301; }
+  .stars button:active { transform: scale(.88); }
+  .stars small { margin-left: 10px; color: var(--muted); font-size: 13px; font-weight: 600; }
   .range { display: flex; align-items: center; gap: 14px; }
   .range input { flex: 1; accent-color: var(--ink); height: 32px; }
   .range b { font-size: 22px; min-width: 52px; text-align: right; }
