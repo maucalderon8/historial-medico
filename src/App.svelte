@@ -15,6 +15,7 @@
   import Lista from './views/Lista.svelte';
   import Perfil from './views/Perfil.svelte';
   import Mas from './views/Mas.svelte';
+  import Gastos from './views/Gastos.svelte';
 
   const sec = (id, hint, tint, view = Lista) => ({ id, label: SCHEMAS[id].label, icon: SCHEMAS[id].icon, add: id, view, hint, tint });
   const TABS = [
@@ -24,6 +25,7 @@
     sec('medicamentos', 'Lo que tomas y recetas', 'var(--c1)'),
     sec('doctores', 'Contacto y próximas citas', 'var(--c6)'),
     sec('archivos', 'Estudios y recetas', 'var(--c3)'),
+    sec('gastos', 'Consultas, estudios y medicinas', 'var(--c5)', Gastos),
     { id: 'perfil', label: 'Mi perfil', icon: 'perfil', add: null, view: Perfil, hint: 'Alergias, sangre, emergencia', tint: 'var(--ink-2)' }
   ];
   // Phones: four sections in the bottom bar, the rest under "Más".

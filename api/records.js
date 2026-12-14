@@ -2,7 +2,7 @@
 import { isLoggedIn, json, unauthorized } from './_lib/auth.js';
 import { db } from './_lib/db.js';
 
-const KINDS = new Set(['perfil', 'citas', 'doctores', 'estudios', 'medicamentos', 'archivos', 'recordatorios', 'habitos', 'mediciones', 'sintomas']);
+const KINDS = new Set(['perfil', 'citas', 'doctores', 'estudios', 'medicamentos', 'archivos', 'recordatorios', 'habitos', 'mediciones', 'sintomas', 'gastos']);
 
 export async function GET(req) {
   if (!isLoggedIn(req)) return unauthorized();

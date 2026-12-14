@@ -1,12 +1,13 @@
 <script>
   // Generic form built from a field list (see lib/schemas.js).
   import { db } from '../lib/db.svelte.js';
-  import { COLORS } from '../lib/schemas.js';
+  import { COLORS, ANALITOS, unidadDe } from '../lib/schemas.js';
   import Icon from './Icon.svelte';
 
   let { fields, values = {}, onsave, ondelete = null, saveLabel = 'Guardar', onnewdoctor = null } = $props();
 
   let v = $state({ ...values });
+  for (const f of fields) if (f.type === 'valores') v[f.k] = (v[f.k] || []).map((x) => ({ ...x }));
   let file = $state(null);
   let busy = $state(false);
   // 'pick' fields whose user chose "Otra…" and types their own value.
@@ -68,7 +69,23 @@
   {#each rows as row}
     <div class:row2={row.length > 1} class:narrow1={row[0].narrow}>
       {#each row as f (f.k)}
-        {#if f.type === 'check'}
+        {#if f.type === 'valores'}
+          {@const rows = v[f.k]}
+          <div class="field">
+            <span class="label">{f.label}</span>
+            {#each rows as x, i (i)}
+              <div class="val-row">
+                <input class="input" list="analitos" placeholder="Glucosa, colesterol…" bind:value={x.n} onchange={() => !x.u && (x.u = unidadDe(x.n))} />
+                <input class="input" inputmode="decimal" placeholder="Valor" bind:value={x.v} />
+                <input class="input" placeholder="Unidad" bind:value={x.u} />
+                <button type="button" class="rm" aria-label="Quitar" onclick={() => rows.splice(i, 1)}><Icon name="x" size={16} /></button>
+              </div>
+            {/each}
+            <button type="button" class="add-val" onclick={() => rows.push({ n: '', v: '', u: '' })}><Icon name="plus" size={16} />Agregar valor</button>
+            <small class="hint">Así verás cómo cambian tus valores en Estudios → Valores.</small>
+            <datalist id="analitos">{#each ANALITOS as [n]}<option value={n}></option>{/each}</datalist>
+          </div>
+        {:else if f.type === 'check'}
           <label class="field check">
             <input type="checkbox" bind:checked={v[f.k]} />
             <span>{f.label}</span>
@@ -157,6 +174,10 @@
   .hint { display: block; font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
   .check { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 14px; margin-top: 18px; border-radius: var(--r-sm); background: var(--card-2); font-weight: 600; font-size: 15px; cursor: pointer; }
   .row2 .check { margin-top: 44px; }
+  .val-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, .8fr) 36px; gap: 6px; margin-bottom: 6px; }
+  .val-row .input { padding-left: 12px; padding-right: 8px; }
+  .rm { display: grid; place-items: center; color: var(--muted); border-radius: 10px; }
+  .add-val { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--accent); background: var(--accent-soft); }
   .row2.narrow1 { grid-template-columns: 96px minmax(0, 1fr); }
   .check input { width: 22px; height: 22px; accent-color: var(--accent); }
   .seg { grid-auto-columns: minmax(0, 1fr); }

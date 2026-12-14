@@ -5,6 +5,7 @@
   import { norm } from '../lib/format.js';
   import Item from '../components/Item.svelte';
   import Icon from '../components/Icon.svelte';
+  import LabValores from '../components/LabValores.svelte';
 
   let { kind } = $props();
   const s = $derived(SCHEMAS[kind]);
@@ -46,16 +47,16 @@
 
 <div class="tools">
   {#if s.filters}
-    <div class="seg">
+    <div class="seg" class:four={s.filters.length > 3}>
       {#each s.filters as x (x.id)}
         <button class:on={x.id === filter} onclick={() => (filter = x.id)}>{x.label}{#if counts[x.id] && x.id !== 'todos' && x.id !== 'todas'}<small>{counts[x.id]}</small>{/if}</button>
       {/each}
     </div>
   {/if}
-  {#if all.length > 5 || q}
+  {#if (all.length > 5 || q) && !f?.view}
     <label class="search"><Icon name="search" size={18} /><input type="search" bind:value={q} placeholder="Buscar en {s.label.toLowerCase()}" /></label>
   {/if}
-  {#if showDoc}
+  {#if showDoc && !f?.view}
     <div class="chips">
       <button class="chip" class:sel={!doc} onclick={() => (doc = '')}>Todos</button>
       {#each db.doctores as d (d.id)}
@@ -67,7 +68,9 @@
   {/if}
 </div>
 
-{#if !items.length}
+{#if f?.view === 'valores'}
+  <LabValores />
+{:else if !items.length}
   <div class="empty">
     <div class="big"><Icon name={s.icon} size={30} /></div>
     {#if q || doc}
@@ -93,6 +96,7 @@
 <style>
   .tools { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
   .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .seg.four button { font-size: 14px; padding-left: 4px; padding-right: 4px; gap: 4px; }
   .seg small { font-size: 11.5px; font-weight: 700; min-width: 20px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--card-2); color: var(--muted); display: inline-grid; place-items: center; }
   .seg button.on small { background: var(--accent); color: var(--on-accent); }
   .search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 1px var(--ring); color: var(--muted); }

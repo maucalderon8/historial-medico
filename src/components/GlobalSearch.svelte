@@ -7,7 +7,7 @@
   import Icon from './Icon.svelte';
 
   let { q = $bindable('') } = $props();
-  const KINDS = ['citas', 'doctores', 'estudios', 'medicamentos', 'archivos', 'recordatorios', 'mediciones'];
+  const KINDS = ['citas', 'doctores', 'estudios', 'medicamentos', 'archivos', 'recordatorios', 'mediciones', 'gastos'];
   const SKIP = new Set(['id', 'fileId', 'created', 'updated', 'color', 'doctor', 'tipo', 'rating', 'activo', 'hecho', 'pagado']);
   let open = $state({});
 

@@ -62,6 +62,29 @@ export const horasDe = (m) => {
 };
 export const tomaText = (m) =>
   m.hora || m.cada ? join(cadaLabel(m.cada), m.hora && (m.cada ? `desde ${time12(m.hora)}` : time12(m.hora))) : join(m.frecuencia, m.horario);
+// Lab values: common analytes with their usual unit (any other name can be typed).
+export const ANALITOS = [
+  ['Glucosa', 'mg/dL'], ['Hemoglobina glucosilada (HbA1c)', '%'], ['Colesterol total', 'mg/dL'], ['Colesterol HDL', 'mg/dL'],
+  ['Colesterol LDL', 'mg/dL'], ['Triglicéridos', 'mg/dL'], ['Hemoglobina', 'g/dL'], ['Hematocrito', '%'], ['Leucocitos', 'mil/µL'],
+  ['Plaquetas', 'mil/µL'], ['Creatinina', 'mg/dL'], ['Urea', 'mg/dL'], ['Ácido úrico', 'mg/dL'], ['TGO (AST)', 'U/L'], ['TGP (ALT)', 'U/L'],
+  ['TSH', 'µUI/mL'], ['T4 libre', 'ng/dL'], ['Vitamina D', 'ng/mL'], ['Vitamina B12', 'pg/mL'], ['Ferritina', 'ng/mL'], ['PSA', 'ng/mL']
+];
+export const unidadDe = (n) => ANALITOS.find(([a]) => a.toLowerCase() === (n || '').trim().toLowerCase())?.[1] || '';
+export const valoresText = (vs) => (vs || []).map((x) => `${x.n}: ${x.v}${x.u ? ` ${x.u}` : ''}`).join('\n');
+
+// Money
+export const money = (n) => (n !== '' && n != null && Number.isFinite(+n) ? `$${(+n).toLocaleString('es-MX', { maximumFractionDigits: 2 })}` : '');
+const num = (x) => (x === '' || x == null ? '' : String(x).replace(/[$,\s]/g, ''));
+export const CAT_GASTO = { consulta: ['citas', 'Consulta'], estudio: ['flask', 'Estudio'], medicina: ['medicamentos', 'Medicina'], otro: ['wallet', 'Otro'] };
+/** Every health expense: gastos, plus the cost written on citas and estudios already done (future ones aren't spent yet). */
+export function allGastos() {
+  const out = [];
+  for (const g of db.gastos) out.push({ kind: 'gastos', it: g, fecha: g.fecha || '', cat: g.categoria || 'otro', monto: +g.monto || 0, title: g.concepto, doctor: g.doctor });
+  for (const c of db.citas) if (+c.costo > 0 && c.estado !== 'cancelada' && (c.fecha || '') <= todayStr()) out.push({ kind: 'citas', it: c, fecha: c.fecha || '', cat: 'consulta', monto: +c.costo, title: `Consulta${doctorOf(c.doctor) ? ` · ${doctorName(c.doctor)}` : c.motivo ? ` · ${c.motivo}` : ''}`, doctor: c.doctor });
+  for (const e of db.estudios) if (+e.costo > 0 && (!EST_PEND(e) || (e.fecha || '') <= todayStr())) out.push({ kind: 'estudios', it: e, fecha: e.fecha || '', cat: 'estudio', monto: +e.costo, title: e.nombre, doctor: e.doctor });
+  return out.sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+
 const TIPO_DOC = { analisis: ['flask', 'Análisis'], receta: ['receta', 'Receta'], imagen: ['scan', 'Imagen'], informe: ['file-text', 'Informe'], factura: ['receipt', 'Factura'], otro: ['clip', 'Otro'] };
 
 export function nextDate(s, rep) {
@@ -113,7 +136,7 @@ export const SCHEMAS = {
     defaults: () => ({ fecha: todayStr(), estado: 'confirmada' }),
     load: (c) => ({ ...c, lugar: c.lugar ?? (c.id ? '' : primerLugar(c.doctor)) }),
     // Citas are always confirmed; only "Ya fui" or "Cancelar" change that.
-    beforeSave: (v) => { if (!v.estado || v.estado === 'pendiente') v.estado = 'confirmada'; },
+    beforeSave: (v) => { if (!v.estado || v.estado === 'pendiente') v.estado = 'confirmada'; v.costo = num(v.costo); },
     filters: [
       { id: 'prox', label: 'Próximas', fn: (c) => CITA_ACTIVA(c) && c.fecha >= todayStr() },
       { id: 'pasadas', label: 'Pasadas', fn: (c) => !CITA_ACTIVA(c) || c.fecha < todayStr() },
@@ -221,15 +244,22 @@ export const SCHEMAS = {
       { k: 'fecha', label: 'Fecha', type: 'date', half: 1 },
       { k: 'hora', label: 'Hora', type: 'time', half: 2 },
       { k: 'preparacion', label: 'Preparación', type: 'text', ph: 'Ayuno de 8 h, vejiga llena…' },
+      { k: 'valores', label: 'Valores del resultado', type: 'valores' },
+      { k: 'costo', label: 'Costo', type: 'number', ph: '$', numeric: true },
       { k: 'resultados', label: 'Resultados / valores importantes', type: 'textarea' },
       { k: 'file', label: 'Resultado (PDF o foto)', type: 'file' }
     ],
     defaults: () => ({ estado: 'agendado' }),
-    load: (e) => ({ ...e, estado: EST_PEND(e) ? 'agendado' : 'realizado' }),
+    load: (e) => ({ ...e, estado: EST_PEND(e) ? 'agendado' : 'realizado', valores: (e.valores || []).map((x) => ({ ...x })) }),
+    beforeSave: (v) => {
+      v.costo = num(v.costo);
+      v.valores = (v.valores || []).map((x) => ({ n: (x.n || '').trim(), v: String(x.v ?? '').trim().replace(',', '.'), u: (x.u || '').trim() || unidadDe(x.n) })).filter((x) => x.n && x.v);
+    },
     filters: [
       { id: 'pend', label: 'Agendados', fn: EST_PEND },
       { id: 'hechos', label: 'Hechos', fn: (e) => !EST_PEND(e) },
-      { id: 'todos', label: 'Todos', fn: () => true }
+      { id: 'todos', label: 'Todos', fn: () => true },
+      { id: 'valores', label: 'Valores', fn: () => false, view: 'valores' }
     ],
     sort: (a, b, f) => (EST_PEND(a) - EST_PEND(b)) * (f === 'todos' ? -1 : 0) || (EST_PEND(a) ? (a.fecha || '9999').localeCompare(b.fecha || '9999') : (b.fecha || '').localeCompare(a.fecha || '')),
     title: (e) => e.nombre,
@@ -247,7 +277,7 @@ export const SCHEMAS = {
     detail: (e) => [
       ['Pedido por', doctorName(e.doctor)], ['Estado', ESTADO_EST[e.estado]?.[0]],
       ['Fecha', join(dateLong(e.fecha), time12(e.hora))],
-      ['Preparación', e.preparacion], ['Resultados', e.resultados]
+      ['Preparación', e.preparacion], ['Valores', valoresText(e.valores)], ['Resultados', e.resultados], ['Costo', money(e.costo)]
     ],
     actions: (e) => [
       EST_PEND(e) && !e.fecha && { icon: 'calendar', label: 'Poner fecha', run: () => openSheet('estudios', e) },
@@ -292,12 +322,13 @@ export const SCHEMAS = {
     },
     detail: (m) => [
       ['Dosis', m.dosis], ['Hora de inicio', time12(m.hora)], ['Repetir', cadaLabel(m.cada) || (!m.hora && m.frecuencia)], ['Horarios', horasDe(m).map(time12).join(', ') || (!m.hora && m.horario)],
-      ['Recetó', doctorName(m.doctor)], ['Desde', dateLong(m.inicio)], ['Hasta', m.fin ? dateLong(m.fin) : m.activo ? 'Permanente' : ''],
+      ['Recetó', doctorName(m.doctor)], ['Gastado en compras', money(db.gastos.filter((g) => g.med === m.id).reduce((t, g) => t + (+g.monto || 0), 0) || '')], ['Desde', dateLong(m.inicio)], ['Hasta', m.fin ? dateLong(m.fin) : m.activo ? 'Permanente' : ''],
       ['Indicaciones', m.notas]
     ],
     // Preset for another medicina that comes in the same receta (same file, doctor and start).
     mismaReceta: (m) => ({ fileId: m.fileId, fileName: m.fileName, fileType: m.fileType, doctor: m.doctor, inicio: m.inicio }),
     actions: (m) => [
+      { icon: 'wallet', label: 'Registrar compra', run: () => openSheet('gastos', null, { preset: { concepto: m.nombre, categoria: 'medicina', doctor: m.doctor, med: m.id } }) },
       m.fileId && { icon: 'plus', label: 'Otra de esta receta', run: () => openSheet('medicamentos', null, { preset: SCHEMAS.medicamentos.mismaReceta(m) }) },
       m.activo && { icon: 'x', label: 'Lo suspendí', run: () => patchItem('medicamentos', m.id, { activo: false, fin: m.fin || todayStr() }) },
       !m.activo && { icon: 'check', label: 'Lo volví a tomar', run: () => patchItem('medicamentos', m.id, { activo: true, fin: '' }) }
@@ -340,6 +371,28 @@ export const SCHEMAS = {
         },
     detail: (a) => [['Tipo', TIPO_DOC[a.tipo]?.[1]], ['Fecha', dateLong(a.fecha)], ['Doctor', doctorName(a.doctor)], ['Notas', a.notas]],
     actions: () => []
+  },
+
+  gastos: {
+    label: 'Gastos', one: 'gasto', new: 'Nuevo gasto', icon: 'wallet',
+    fields: [
+      { k: 'concepto', label: 'Concepto', type: 'text', req: true, ph: 'Metformina, consulta, ultrasonido…' },
+      { k: 'monto', label: 'Monto', type: 'number', req: true, ph: '$', numeric: true, half: 1 },
+      { k: 'fecha', label: 'Fecha', type: 'date', half: 2 },
+      { k: 'categoria', label: 'Tipo', type: 'seg', opts: Object.entries(CAT_GASTO).map(([k, [, l]]) => [k, l]) },
+      { k: 'doctor', label: 'Doctor', type: 'doctor' },
+      { k: 'notas', label: 'Notas', type: 'textarea', ph: 'Farmacia, factura, reembolso…' }
+    ],
+    defaults: () => ({ fecha: todayStr(), categoria: 'medicina' }),
+    beforeSave: (v) => { v.monto = num(v.monto); },
+    sort: (a, b) => (b.fecha || '').localeCompare(a.fecha || ''),
+    title: (g) => g.concepto,
+    row: (g) => ({ icon: CAT_GASTO[g.categoria]?.[0] || 'wallet', tint: tintOf(g.doctor), title: g.concepto, sub: join(CAT_GASTO[g.categoria]?.[1], dateShort(g.fecha), doctorName(g.doctor)), side: money(g.monto) }),
+    detail: (g) => [['Monto', money(g.monto)], ['Tipo', CAT_GASTO[g.categoria]?.[1]], ['Fecha', dateLong(g.fecha)], ['Doctor', doctorName(g.doctor)], ['Medicina', g.med && db.medicamentos.find((m) => m.id === g.med)?.nombre], ['Notas', g.notas]],
+    actions: (g) => [
+      g.med && db.medicamentos.some((m) => m.id === g.med) && { icon: 'medicamentos', label: 'Ver medicina', run: () => openSheet('detail', db.medicamentos.find((m) => m.id === g.med), { kind: 'medicamentos' }) },
+      { icon: 'plus', label: 'Repetir compra', run: () => openSheet('gastos', null, { preset: { concepto: g.concepto, categoria: g.categoria, doctor: g.doctor, med: g.med, monto: g.monto } }) }
+    ]
   },
 
   recordatorios: {
@@ -441,7 +494,7 @@ export const PERFIL_FIELDS = [
   { k: 'estatura', label: 'Estatura (cm)', type: 'number', half: 1 },
   { k: 'curp', label: 'CURP / NSS', type: 'text', half: 2 },
   { k: 'alergias', label: 'Alergias', type: 'textarea', ph: 'Medicamentos, alimentos, látex… (o "Ninguna")' },
-  { k: 'condiciones', label: 'Enfermedades o condiciones', type: 'textarea' },
+  { k: 'condiciones', label: 'Diagnósticos y enfermedades crónicas', type: 'textarea', ph: 'Una por renglón: diabetes tipo 2 (2019), hipertensión…' },
   { k: 'cirugias', label: 'Cirugías y hospitalizaciones', type: 'textarea' },
   { k: 'familiares', label: 'Antecedentes familiares', type: 'textarea', ph: 'Diabetes (papá), hipertensión (mamá)…' },
   { k: 'vacunas', label: 'Vacunas', type: 'textarea', ph: 'Influenza 2026, tétanos 2024…' },

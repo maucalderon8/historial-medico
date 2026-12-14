@@ -4,6 +4,7 @@
   import { SCHEMAS } from '../lib/schemas.js';
   import { openFile } from '../lib/files.js';
   import Icon from './Icon.svelte';
+  import DoctorHistorial from './DoctorHistorial.svelte';
 
   let { item, kind } = $props();
   const s = SCHEMAS[kind];
@@ -63,6 +64,8 @@
     {/each}
   </dl>
 {/if}
+
+{#if kind === 'doctores'}<DoctorHistorial id={it.id} />{/if}
 
 <div class="save-bar two">
   <button class="btn ghost" onclick={() => openSheet(kind, it)}><Icon name="edit" size={18} />Editar</button>

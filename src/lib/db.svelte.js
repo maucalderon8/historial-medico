@@ -3,7 +3,7 @@ import { uid, todayStr } from './format.js';
 const KEY = 'salud.v1';
 
 /** Every list the app keeps. The profile is a single record stored apart. */
-export const KINDS = ['citas', 'doctores', 'estudios', 'medicamentos', 'archivos', 'recordatorios', 'habitos', 'mediciones', 'sintomas'];
+export const KINDS = ['citas', 'doctores', 'estudios', 'medicamentos', 'archivos', 'recordatorios', 'habitos', 'mediciones', 'sintomas', 'gastos'];
 
 function fresh() {
   const d = { perfil: {} };

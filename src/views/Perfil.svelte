@@ -12,7 +12,7 @@
     ['cake', 'Edad', p.nacimiento ? `${age(p.nacimiento)} años` : ''],
     ['ruler', 'Estatura', p.estatura ? `${p.estatura} cm` : '']
   ].filter(([, , v]) => v));
-  const rest = $derived(filled.filter((f) => !['nombre', 'nacimiento', 'sangre', 'estatura', 'alergias', 'emergencia'].includes(f.k)));
+  const rest = $derived(filled.filter((f) => !['nombre', 'nacimiento', 'sangre', 'estatura', 'alergias', 'emergencia', 'condiciones'].includes(f.k)));
 </script>
 
 <div class="dash-grid">
@@ -35,6 +35,14 @@
     <div class="card alert" class:emptyish={!p.alergias}>
       <span class="eyebrow"><Icon name="alert" size={15} />Alergias</span>
       <p>{p.alergias || 'Sin registrar. Es lo primero que te preguntará cualquier doctor.'}</p>
+    </div>
+    <div class="card dx" class:emptyish={!p.condiciones}>
+      <span class="eyebrow"><Icon name="heart" size={15} />Diagnósticos y enfermedades crónicas</span>
+      {#if p.condiciones}
+        <ul>{#each p.condiciones.split('\n').map((x) => x.trim()).filter(Boolean) as d}<li>{d}</li>{/each}</ul>
+      {:else}
+        <p>Sin registrar. <button class="link" onclick={() => openSheet('perfil')}>Agregar</button></p>
+      {/if}
     </div>
     <div class="card">
       <span class="eyebrow"><Icon name="lifebuoy" size={15} />Contacto de emergencia</span>
@@ -78,6 +86,10 @@
   .card p { margin-top: 6px; white-space: pre-wrap; font-size: 15.5px; }
   .alert { background: color-mix(in srgb, var(--bad) 9%, var(--card)); }
   .alert p { font-weight: 600; }
+  .dx ul { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+  .dx li { font-size: 14.5px; font-weight: 600; padding: 6px 12px; border-radius: 99px; background: var(--accent-soft); color: color-mix(in srgb, var(--accent) 70%, var(--ink)); }
+  .dx.emptyish p { color: var(--muted); }
+  .link { color: var(--accent); font-weight: 700; }
   .alert.emptyish p { font-weight: 400; color: var(--muted); }
   dl { margin: 0; padding: 4px 18px !important; }
   dl div { padding: 12px 0; }
