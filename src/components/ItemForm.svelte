@@ -1,5 +1,5 @@
 <script>
-  import { saveItem, removeItem, closeSheet, toast, openSheet } from '../lib/db.svelte.js';
+  import { saveItem, removeItem, closeSheet, toast, openSheet, fileShared } from '../lib/db.svelte.js';
   import { SCHEMAS } from '../lib/schemas.js';
   import { addFile } from '../lib/files.js';
   import Form from './Form.svelte';
@@ -12,7 +12,7 @@
   async function save(v, file) {
     if (file) {
       try {
-        Object.assign(v, await addFile(file, item?.fileId));
+        Object.assign(v, await addFile(file, fileShared(item?.fileId, kind, item?.id) ? null : item?.fileId));
       } catch {
         toast('No se pudo guardar el archivo');
         return;
@@ -26,6 +26,8 @@
     toast(item ? 'Cambios guardados' : 'Guardado');
     // After adding a doctor, offer to book right away.
     if (!item && kind === 'doctores') toast('Doctor guardado', { label: 'Agendar cita', run: () => openSheet('citas', null, { preset: { doctor: id } }) });
+    // After adding a medicina with its receta, offer to add another one from the same receta.
+    if (!item && kind === 'medicamentos' && v.fileId) toast('Guardado', { label: 'Otra de esta receta', run: () => openSheet('medicamentos', null, { preset: s.mismaReceta(v) }) });
     closeSheet();
   }
   function del() {

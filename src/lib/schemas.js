@@ -295,7 +295,10 @@ export const SCHEMAS = {
       ['Recetó', doctorName(m.doctor)], ['Desde', dateLong(m.inicio)], ['Hasta', m.fin ? dateLong(m.fin) : m.activo ? 'Permanente' : ''],
       ['Indicaciones', m.notas]
     ],
+    // Preset for another medicina that comes in the same receta (same file, doctor and start).
+    mismaReceta: (m) => ({ fileId: m.fileId, fileName: m.fileName, fileType: m.fileType, doctor: m.doctor, inicio: m.inicio }),
     actions: (m) => [
+      m.fileId && { icon: 'plus', label: 'Otra de esta receta', run: () => openSheet('medicamentos', null, { preset: SCHEMAS.medicamentos.mismaReceta(m) }) },
       m.activo && { icon: 'x', label: 'Lo suspendí', run: () => patchItem('medicamentos', m.id, { activo: false, fin: m.fin || todayStr() }) },
       !m.activo && { icon: 'check', label: 'Lo volví a tomar', run: () => patchItem('medicamentos', m.id, { activo: true, fin: '' }) }
     ]
@@ -316,7 +319,7 @@ export const SCHEMAS = {
     items: () => [
       ...db.archivos,
       ...db.estudios.filter((e) => e.fileId).map((e) => ({ ...e, _kind: 'estudios' })),
-      ...db.medicamentos.filter((m) => m.fileId).map((m) => ({ ...m, _kind: 'medicamentos' }))
+      ...Object.values(db.medicamentos.reduce((g, m) => (m.fileId && (g[m.fileId] ||= []).push(m), g), {})).map((ms) => ({ ...ms[0], _kind: 'medicamentos', _meds: ms.map((m) => m.nombre) }))
     ],
     filters: [
       { id: 'todos', label: 'Todos', fn: () => true },
@@ -328,7 +331,7 @@ export const SCHEMAS = {
     title: (a) => a.titulo,
     row: (a) =>
       a._kind === 'estudios' ? { icon: 'flask', tint: tintOf(a.doctor), title: a.nombre, sub: join('Resultado de estudio', dateShort(a.fecha), doctorName(a.doctor)), clip: true }
-      : a._kind === 'medicamentos' ? { icon: 'receta', tint: tintOf(a.doctor), title: `Receta: ${a.nombre}`, sub: join('Medicina', dateShort(a.inicio), doctorName(a.doctor)), clip: true }
+      : a._kind === 'medicamentos' ? { icon: 'receta', tint: tintOf(a.doctor), title: `Receta: ${(a._meds || [a.nombre]).join(', ')}`, sub: join('Medicina', dateShort(a.inicio), doctorName(a.doctor)), clip: true }
       : {
           icon: TIPO_DOC[a.tipo]?.[0] || 'clip', tint: tintOf(a.doctor),
           title: a.titulo,

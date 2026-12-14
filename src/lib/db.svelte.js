@@ -124,8 +124,11 @@ export function removeItem(kind, id, label = 'Eliminado') {
       markDirty(kind, id);
     }
   });
-  if (gone.fileId) setTimeout(() => !undone && onFileOrphan(gone.fileId), 6000);
+  if (gone.fileId) setTimeout(() => !undone && !fileShared(gone.fileId) && onFileOrphan(gone.fileId), 6000);
 }
+/** True when another record (e.g. several medicinas from one receta) still uses the file. */
+export const fileShared = (fileId, kind, id) =>
+  !!fileId && KINDS.some((k) => db[k].some((r) => r.fileId === fileId && !(k === kind && r.id === id)));
 let onFileOrphan = () => {};
 export const setOnFileOrphan = (fn) => (onFileOrphan = fn);
 
