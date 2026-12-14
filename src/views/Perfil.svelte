@@ -4,6 +4,7 @@
   import { dateLong, age } from '../lib/format.js';
   import Icon from '../components/Icon.svelte';
   import Mediciones from './Mediciones.svelte';
+  import MisAnalisis from '../components/MisAnalisis.svelte';
 
   const p = $derived(db.perfil);
   const filled = $derived(PERFIL_FIELDS.filter((f) => p[f.k]));
@@ -73,7 +74,13 @@
   </div>
 </div>
 
+<section class="analisis">
+  <h2 class="section-title">Mis análisis <button class="more" onclick={() => openSheet('estudios', null, { preset: { estado: 'realizado' } })}>+ Subir resultado</button></h2>
+  <MisAnalisis />
+</section>
+
 <style>
+  .analisis { margin-top: 22px; }
   .id { display: flex; align-items: center; gap: 14px; }
   .av { width: 58px; height: 58px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: 20px; font-weight: 700; flex: none; }
   .nm { flex: 1; min-width: 0; }

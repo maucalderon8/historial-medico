@@ -1,5 +1,6 @@
 // What each section stores (form fields) and how its records are shown.
 import { db, doctorOf, doctorName, patchItem, toast, openSheet } from './db.svelte.js';
+import { extractForEstudio } from './extract.js';
 import { todayStr, nowTime, daysTo, rel, dateLong, dateMed, dateShort, time12, monthLabel, addDays, parseD, fmtDate } from './format.js';
 
 export const COLORS = ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c7)'];
@@ -244,16 +245,16 @@ export const SCHEMAS = {
       { k: 'fecha', label: 'Fecha', type: 'date', half: 1 },
       { k: 'hora', label: 'Hora', type: 'time', half: 2 },
       { k: 'preparacion', label: 'Preparación', type: 'text', ph: 'Ayuno de 8 h, vejiga llena…' },
-      { k: 'valores', label: 'Valores del resultado', type: 'valores' },
-      { k: 'costo', label: 'Costo', type: 'number', ph: '$', numeric: true },
-      { k: 'resultados', label: 'Resultados / valores importantes', type: 'textarea' },
-      { k: 'file', label: 'Resultado (PDF o foto)', type: 'file' }
+      { k: 'file', label: 'Resultado (PDF o foto)', type: 'file' },
+      { k: 'valores', label: 'Valores del resultado', type: 'valores', extract: true },
+      { k: 'resultados', label: 'Notas del resultado', type: 'textarea' },
+      { k: 'costo', label: 'Costo', type: 'number', ph: '$', numeric: true }
     ],
     defaults: () => ({ estado: 'agendado' }),
     load: (e) => ({ ...e, estado: EST_PEND(e) ? 'agendado' : 'realizado', valores: (e.valores || []).map((x) => ({ ...x })) }),
     beforeSave: (v) => {
       v.costo = num(v.costo);
-      v.valores = (v.valores || []).map((x) => ({ n: (x.n || '').trim(), v: String(x.v ?? '').trim().replace(',', '.'), u: (x.u || '').trim() || unidadDe(x.n) })).filter((x) => x.n && x.v);
+      v.valores = (v.valores || []).map((x) => ({ n: (x.n || '').trim(), v: String(x.v ?? '').trim().replace(',', '.'), u: (x.u || '').trim() || unidadDe(x.n), r: (x.r || '').trim() || undefined })).filter((x) => x.n && x.v);
     },
     filters: [
       { id: 'pend', label: 'Agendados', fn: EST_PEND },
@@ -282,7 +283,8 @@ export const SCHEMAS = {
     actions: (e) => [
       EST_PEND(e) && !e.fecha && { icon: 'calendar', label: 'Poner fecha', run: () => openSheet('estudios', e) },
       EST_PEND(e) && { icon: 'check', label: 'Ya me lo hice', run: () => patchItem('estudios', e.id, { estado: 'realizado', fecha: e.fecha || todayStr() }) },
-      !EST_PEND(e) && !e.fileId && { icon: 'file', label: 'Subir resultado', run: () => openSheet('estudios', e) }
+      !EST_PEND(e) && !e.fileId && { icon: 'file', label: 'Subir resultado', run: () => openSheet('estudios', e) },
+      e.fileId && !e.valores?.length && { icon: 'flask', label: 'Leer valores del archivo', run: () => extractForEstudio(e) }
     ]
   },
 
