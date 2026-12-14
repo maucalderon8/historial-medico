@@ -174,7 +174,8 @@ export const SCHEMAS = {
   doctores: {
     label: 'Doctores', one: 'doctor', new: 'Nuevo doctor', icon: 'doctores',
     fields: [
-      { k: 'nombre', label: 'Nombre', type: 'text', req: true, ph: 'Dra. Ana López' },
+      { k: 'titulo', label: 'Título', type: 'select', half: 1, narrow: true, opts: [['Dr.', 'Dr.'], ['Dra.', 'Dra.'], ['', '—']] },
+      { k: 'nombre', label: 'Nombre', type: 'text', req: true, half: 2, ph: 'Ana López' },
       { k: 'especialidad', label: 'Especialidad', type: 'pick', opts: ESPECIALIDADES, ph: 'Escribe la especialidad' },
       { k: 'rating', label: 'Calificación', type: 'stars' },
       { k: 'color', label: 'Color (para reconocer sus citas)', type: 'color' },
@@ -184,10 +185,19 @@ export const SCHEMAS = {
       { k: 'horario', label: 'Horario de atención', type: 'text', ph: 'L–V 9 a 14 h' },
       { k: 'notas', label: 'Notas', type: 'textarea' }
     ],
-    defaults: () => ({ color: db.doctores.length % 8 }),
+    defaults: () => ({ color: db.doctores.length % 8, titulo: 'Dr.' }),
     // Older records had separate teléfono and WhatsApp fields: fold them into one celular.
-    load: (d) => ({ ...d, celular: celOf(d) }),
-    beforeSave: (v) => { v.telefono = v.whatsapp = undefined; },
+    // The name is stored with its title ("Dra. Ana López"); the form splits it into the dropdown and the name.
+    load: (d) => {
+      const m = /^(dra?)\.?\s+/i.exec(d.nombre || '');
+      return { ...d, celular: celOf(d), titulo: m ? (m[1].toLowerCase() === 'dra' ? 'Dra.' : 'Dr.') : d.id ? '' : d.titulo ?? 'Dr.', nombre: m ? d.nombre.slice(m[0].length) : d.nombre };
+    },
+    beforeSave: (v) => {
+      v.telefono = v.whatsapp = undefined;
+      const base = (v.nombre || '').trim().replace(/^dra?\.?\s+/i, '');
+      v.nombre = base ? [v.titulo, base].filter(Boolean).join(' ') : '';
+      v.titulo = undefined;
+    },
     sort: (a, b) => a.nombre.localeCompare(b.nombre),
     title: (d) => d.nombre,
     row: (d) => {

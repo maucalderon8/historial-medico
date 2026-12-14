@@ -60,7 +60,7 @@
 
 <form onsubmit={submit}>
   {#each rows as row}
-    <div class:row2={row.length > 1}>
+    <div class:row2={row.length > 1} class:narrow1={row[0].narrow}>
       {#each row as f (f.k)}
         {#if f.type === 'check'}
           <label class="field check">
@@ -150,6 +150,7 @@
   .hint { display: block; font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
   .check { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 14px; margin-top: 18px; border-radius: var(--r-sm); background: var(--card-2); font-weight: 600; font-size: 15px; cursor: pointer; }
   .row2 .check { margin-top: 44px; }
+  .row2.narrow1 { grid-template-columns: 96px minmax(0, 1fr); }
   .check input { width: 22px; height: 22px; accent-color: var(--accent); }
   .seg { grid-auto-columns: minmax(0, 1fr); }
   .seg button { font-size: 13.5px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
