@@ -258,7 +258,6 @@ export const SCHEMAS = {
       { k: 'dosis', label: 'Dosis', type: 'text', half: 1, ph: '500 mg · 1 tableta' },
       { k: 'frecuencia', label: 'Frecuencia', type: 'text', half: 2, ph: 'Cada 12 h' },
       { k: 'horario', label: 'Horarios', type: 'text', ph: '8:00 y 20:00 con alimentos' },
-      { k: 'para', label: 'Para qué es', type: 'text' },
       { k: 'doctor', label: 'Recetado por', type: 'doctor' },
       { k: 'inicio', label: 'Inicio', type: 'date', half: 1 },
       { k: 'fin', label: 'Termina', type: 'date', half: 2, hint: 'Vacío si es permanente' },
@@ -285,7 +284,7 @@ export const SCHEMAS = {
       };
     },
     detail: (m) => [
-      ['Dosis', m.dosis], ['Frecuencia', m.frecuencia], ['Horarios', m.horario], ['Para', m.para],
+      ['Dosis', m.dosis], ['Frecuencia', m.frecuencia], ['Horarios', m.horario],
       ['Recetó', doctorName(m.doctor)], ['Desde', dateLong(m.inicio)], ['Hasta', m.fin ? dateLong(m.fin) : m.activo ? 'Permanente' : ''],
       ['Indicaciones', m.notas]
     ],

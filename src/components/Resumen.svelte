@@ -25,7 +25,7 @@
   </section>
 
   <section><h2>Medicamentos actuales</h2>
-    {#if meds.length}<table><tbody><tr><th>Medicamento</th><th>Dosis</th><th>Frecuencia</th><th>Recetó</th></tr>{#each meds as m}<tr><td>{m.nombre}{m.para ? ` (${m.para})` : ''}</td><td>{m.dosis}</td><td>{m.frecuencia}</td><td>{doctorName(m.doctor)}</td></tr>{/each}</tbody></table>{:else}<p class="none">Ninguno</p>{/if}
+    {#if meds.length}<table><tbody><tr><th>Medicamento</th><th>Dosis</th><th>Frecuencia</th><th>Recetó</th></tr>{#each meds as m}<tr><td>{m.nombre}</td><td>{m.dosis}</td><td>{m.frecuencia}</td><td>{doctorName(m.doctor)}</td></tr>{/each}</tbody></table>{:else}<p class="none">Ninguno</p>{/if}
   </section>
 
 
