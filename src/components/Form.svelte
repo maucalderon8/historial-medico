@@ -4,7 +4,7 @@
   import { COLORS } from '../lib/schemas.js';
   import Icon from './Icon.svelte';
 
-  let { fields, values = {}, onsave, ondelete = null, saveLabel = 'Guardar' } = $props();
+  let { fields, values = {}, onsave, ondelete = null, saveLabel = 'Guardar', onnewdoctor = null } = $props();
 
   let v = $state({ ...values });
   let file = $state(null);
@@ -25,6 +25,12 @@
       v[f.k] = f.followDefault ? f.followDefault(v) : optsOf(f)[0] || '';
     }
   });
+  // "+ Agregar doctor…" hands what was typed so far to the parent, which opens the doctor form.
+  function pickDoctor(e, k) {
+    if (e.currentTarget.value !== '__new') return (v[k] = e.currentTarget.value);
+    e.currentTarget.value = v[k] ?? '';
+    onnewdoctor?.($state.snapshot(v), k);
+  }
   function pick(k, val) {
     other[k] = val === '__otra';
     v[k] = val === '__otra' ? '' : val;
@@ -95,11 +101,12 @@
                 <small>{v[f.k] ? ['Mala', 'Regular', 'Buena', 'Muy buena', 'Excelente'][v[f.k] - 1] : 'Sin calificar'}</small>
               </div>
             {:else if f.type === 'doctor'}
-              <select class="input" bind:value={v[f.k]}>
+              <select class="input" value={v[f.k] ?? ''} onchange={(e) => pickDoctor(e, f.k)}>
                 <option value="">— Sin doctor —</option>
                 {#each db.doctores as d (d.id)}<option value={d.id}>{d.nombre}{d.especialidad ? ` · ${d.especialidad}` : ''}</option>{/each}
+                {#if onnewdoctor}<option value="__new">+ Agregar doctor…</option>{/if}
               </select>
-              {#if !db.doctores.length}<small class="hint">Agrega a tus doctores en la sección Doctores para elegirlos aquí.</small>{/if}
+              {#if !db.doctores.length && !onnewdoctor}<small class="hint">Agrega a tus doctores en la sección Doctores para elegirlos aquí.</small>{/if}
             {:else if f.type === 'seg'}
               <div class="seg" class:many={f.opts.length > 3}>
                 {#each f.opts as [k, l]}<button type="button" class:on={(v[f.k] ?? '') === k} onclick={() => (v[f.k] = k)}>{l}</button>{/each}

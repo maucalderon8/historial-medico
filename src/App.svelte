@@ -146,7 +146,7 @@
         {:else if ui.sheet.type === 'resumen'}
           <Resumen />
         {:else}
-          <ItemForm kind={ui.sheet.type} item={ui.sheet.item} preset={ui.sheet.preset} />
+          <ItemForm kind={ui.sheet.type} item={ui.sheet.item} preset={ui.sheet.preset} back={ui.sheet.back} />
         {/if}
       {/key}
     </Sheet>

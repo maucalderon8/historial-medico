@@ -4,7 +4,7 @@
   import { addFile } from '../lib/files.js';
   import Form from './Form.svelte';
 
-  let { kind, item = null, preset = {} } = $props();
+  let { kind, item = null, preset = {}, back = null } = $props();
   const s = SCHEMAS[kind];
   const base = { ...(item ? {} : s.defaults?.() || {}), ...(item || {}), ...preset };
   const values = s.load ? s.load(base) : base;
@@ -25,6 +25,13 @@
     const id = saveItem(kind, v);
     toast(item ? 'Cambios guardados' : 'Guardado');
     // After adding a doctor, offer to book right away.
+    // Doctor added from another form (e.g. a new cita): go back to it with the doctor chosen.
+    if (back) {
+      const p = { ...back.preset, [back.key]: id };
+      for (const f of SCHEMAS[back.kind].fields) if (f.follows === back.key) delete p[f.k];
+      toast('Doctor guardado');
+      return openSheet(back.kind, back.item, { preset: p });
+    }
     if (!item && kind === 'doctores') toast('Doctor guardado', { label: 'Agendar cita', run: () => openSheet('citas', null, { preset: { doctor: id } }) });
     // After adding a medicina with its receta, offer to add another one from the same receta.
     if (!item && kind === 'medicamentos' && v.fileId) toast('Guardado', { label: 'Otra de esta receta', run: () => openSheet('medicamentos', null, { preset: s.mismaReceta(v) }) });
@@ -37,4 +44,5 @@
   }
 </script>
 
-<Form fields={s.fields} {values} onsave={save} ondelete={item?.id ? del : null} saveLabel={item ? 'Guardar cambios' : 'Guardar'} />
+<Form fields={s.fields} {values} onsave={save} ondelete={item?.id ? del : null} saveLabel={item ? 'Guardar cambios' : 'Guardar'}
+  onnewdoctor={kind === 'doctores' ? null : (vals, key) => openSheet('doctores', null, { back: { kind, item, preset: vals, key } })} />
