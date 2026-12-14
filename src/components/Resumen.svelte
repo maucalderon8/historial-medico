@@ -12,7 +12,6 @@
   const citas = db.citas.filter((c) => CITA_ACTIVA(c) && c.fecha >= todayStr()).sort((a, b) => a.fecha.localeCompare(b.fecha));
   const last = {};
   for (const m of [...db.mediciones].sort((a, b) => (b.fecha + (b.hora || '')).localeCompare(a.fecha + (a.hora || '')))) last[medLabel(m)] ||= m;
-  const sint = db.sintomas.filter((s) => daysTo(s.fecha) >= -60).sort((a, b) => b.fecha.localeCompare(a.fecha));
 </script>
 
 <button class="btn primary no-print" onclick={() => window.print()}><Icon name="print" size={19} />Imprimir o guardar PDF</button>
@@ -47,9 +46,6 @@
     {#if Object.keys(last).length}<table><tbody>{#each Object.entries(last) as [l, m]}<tr><td>{l}</td><td>{m.valor} {MEDICIONES[m.tipo]?.unit || ''}</td><td>{dateShort(m.fecha)}</td></tr>{/each}</tbody></table>{:else}<p class="none">—</p>{/if}
   </section>
 
-  <section><h2>Síntomas (últimos 60 días)</h2>
-    {#if sint.length}<table><tbody>{#each sint as s}<tr><td>{dateShort(s.fecha)}</td><td>{s.sintoma}</td><td>{s.intensidad}/10</td><td>{s.notas}</td></tr>{/each}</tbody></table>{:else}<p class="none">Ninguno</p>{/if}
-  </section>
 </div>
 
 <style>

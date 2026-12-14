@@ -317,36 +317,34 @@ export const SCHEMAS = {
   },
 
   recordatorios: {
-    label: 'Recordatorios', one: 'recordatorio', new: 'Nuevo recordatorio', icon: 'recordatorios', emoji: '🔔',
+    label: 'Pendientes', one: 'pendiente', new: 'Nuevo pendiente', icon: 'recordatorios', emoji: '✅',
     fields: [
-      { k: 'titulo', label: '¿Qué hay que recordar?', type: 'text', req: true, ph: 'Llamar para agendar, recoger resultados…' },
-      { k: 'fecha', label: 'Fecha', type: 'date', req: true, half: 1 },
+      { k: 'titulo', label: '¿Qué tienes que hacer?', type: 'text', req: true, ph: 'Llamar para agendar, recoger resultados…' },
+      { k: 'fecha', label: 'Para cuándo (opcional)', type: 'date', half: 1 },
       { k: 'hora', label: 'Hora', type: 'time', half: 2 },
       { k: 'repetir', label: 'Repetir', type: 'seg', opts: [['', 'No'], ['diario', 'Diario'], ['semanal', 'Semanal'], ['mensual', 'Mensual']] },
       { k: 'notas', label: 'Notas', type: 'textarea' }
     ],
-    defaults: () => ({ fecha: todayStr(), repetir: '' }),
-    filters: [
-      { id: 'pend', label: 'Pendientes', fn: (r) => !r.hecho },
-      { id: 'hechos', label: 'Hechos', fn: (r) => !!r.hecho }
-    ],
+    defaults: () => ({ repetir: '' }),
+    beforeSave: (v) => { if (!v.fecha) v.repetir = ''; },
     sort: (a, b) => dt(a).localeCompare(dt(b)),
     title: (r) => r.titulo,
     row: (r) => {
-      const n = daysTo(r.fecha);
+      const n = r.fecha ? daysTo(r.fecha) : 1;
       return {
         check: true, checked: !!r.hecho,
         title: r.titulo,
-        sub: join(dateMed(r.fecha), time12(r.hora), r.repetir && `🔁 ${r.repetir}`),
+        sub: join(r.fecha && dateMed(r.fecha), time12(r.hora), r.repetir && `🔁 ${r.repetir}`),
         badge: !r.hecho && n <= 0 ? [n < 0 ? 'Atrasado' : 'Hoy', n < 0 ? 'bad' : 'warn'] : null,
-        side: !r.hecho && n > 0 ? rel(r.fecha) : '',
+        side: !r.hecho && r.fecha && n > 0 ? rel(r.fecha) : '',
         done: r.hecho
       };
     },
-    detail: (r) => [['Cuándo', join(dateLong(r.fecha), time12(r.hora))], ['Se repite', r.repetir], ['Notas', r.notas]],
+    detail: (r) => [['Cuándo', r.fecha && join(dateLong(r.fecha), time12(r.hora))], ['Se repite', r.repetir], ['Notas', r.notas]],
     actions: (r) => [
       !r.hecho && { icon: 'check', label: r.repetir ? 'Hecho (siguiente)' : 'Hecho', run: () => completeReminder(r) },
-      { icon: 'calendar-add', label: 'A mi calendario', run: () => downloadIcs({ id: r.id, title: r.titulo, date: r.fecha, time: r.hora, minutes: 15, notes: r.notas, repeat: r.repetir, alarms: [0] }) }
+      r.hecho && { icon: 'left', label: 'Marcar pendiente', run: () => patchItem('recordatorios', r.id, { hecho: false }) },
+      r.fecha && { icon: 'calendar-add', label: 'A mi calendario', run: () => downloadIcs({ id: r.id, title: r.titulo, date: r.fecha, time: r.hora, minutes: 15, notes: r.notas, repeat: r.repetir, alarms: [0] }) }
     ]
   },
 
@@ -435,7 +433,6 @@ export function agenda(days = 14) {
   const out = [];
   for (const c of db.citas) if (CITA_ACTIVA(c) && c.fecha >= t && c.fecha <= until) out.push({ kind: 'citas', it: c, date: c.fecha, time: c.hora, emoji: '🩺', title: doctorName(c.doctor) || c.motivo || 'Cita', sub: join(doctorOf(c.doctor)?.especialidad, c.motivo), tint: tintOf(c.doctor) });
   for (const e of db.estudios) if (e.estado === 'agendado' && e.fecha && e.fecha >= t && e.fecha <= until) out.push({ kind: 'estudios', it: e, date: e.fecha, time: e.hora, emoji: '🧪', title: e.nombre, sub: join(e.laboratorio, e.preparacion && `⚠️ ${e.preparacion}`), tint: tintOf(e.doctor) });
-  for (const r of db.recordatorios) if (!r.hecho && r.fecha <= until) out.push({ kind: 'recordatorios', it: r, date: r.fecha < t ? t : r.fecha, time: r.hora, emoji: '🔔', title: r.titulo, sub: r.fecha < t ? 'atrasado' : r.notas, tint: 'var(--c3)', late: r.fecha < t });
   return out.sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
 }
 export { CITA_ACTIVA, EST_PEND };

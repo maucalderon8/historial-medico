@@ -13,8 +13,6 @@
   import AuthScreen from './components/AuthScreen.svelte';
   import Inicio from './views/Inicio.svelte';
   import Lista from './views/Lista.svelte';
-  import Habitos from './views/Habitos.svelte';
-  import Mediciones from './views/Mediciones.svelte';
   import Perfil from './views/Perfil.svelte';
   import Mas from './views/Mas.svelte';
 
@@ -26,10 +24,6 @@
     sec('estudios', 'Por hacer y resultados', 'var(--c2)'),
     sec('medicamentos', 'Lo que tomas y recetas', 'var(--c1)'),
     sec('archivos', 'Análisis, recetas, imágenes', 'var(--c3)'),
-    sec('recordatorios', 'Pendientes con fecha', 'var(--c7)'),
-    sec('habitos', 'Rachas diarias', 'var(--c5)', Habitos),
-    sec('mediciones', 'Peso, presión, glucosa…', 'var(--c0)', Mediciones),
-    sec('sintomas', 'Diario de malestares', 'var(--c4)'),
     { id: 'perfil', label: 'Mi perfil', icon: 'perfil', add: null, view: Perfil, hint: 'Alergias, sangre, emergencia', tint: 'var(--ink-2)' }
   ];
   // Phones: four sections in the bottom bar, the rest under "Más".
@@ -67,7 +61,7 @@
     if (k === 'n' && tab.add) {
       e.preventDefault();
       openSheet(tab.add);
-    } else if (/^[1-9]$/.test(k)) go(TABS[+k - 1].id);
+    } else if (/^[1-9]$/.test(k) && TABS[+k - 1]) go(TABS[+k - 1].id);
   }
 </script>
 
@@ -99,7 +93,7 @@
     </button>
     <div class="side-foot">
       <button onclick={() => openSheet('settings')}><Icon name="gear" size={20} /><span>Ajustes</span></button>
-      <p class="kbd">Atajos: <kbd>N</kbd> nuevo · <kbd>1</kbd>–<kbd>9</kbd> secciones</p>
+      <p class="kbd">Atajos: <kbd>N</kbd> nuevo · <kbd>1</kbd>–<kbd>7</kbd> secciones</p>
     </div>
   </nav>
 

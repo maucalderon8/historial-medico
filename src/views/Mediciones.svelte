@@ -4,9 +4,10 @@
   import { dateShort } from '../lib/format.js';
   import Item from '../components/Item.svelte';
   import LineChart from '../components/LineChart.svelte';
-  import Icon from '../components/Icon.svelte';
 
+  // Shown on Inicio: the chart for one type and its last few readings.
   const s = SCHEMAS.mediciones;
+  let all = $state(false);
   const types = $derived([...new Set(db.mediciones.map((m) => m.tipo))].sort((a, b) => Object.keys(MEDICIONES).indexOf(a) - Object.keys(MEDICIONES).indexOf(b)));
   let tipo = $state('');
   const cur = $derived(types.includes(tipo) ? tipo : types[0]);
@@ -18,12 +19,10 @@
 </script>
 
 {#if !db.mediciones.length}
-  <div class="empty">
-    <div class="big">📈</div>
-    <b>Lleva el control de tus números</b>
-    Peso, presión, glucosa, oxigenación… y mira cómo cambian.
-    <button class="pill dark add" onclick={() => openSheet('mediciones')}><Icon name="plus" size={18} />Nueva medición</button>
-  </div>
+  <button class="card quiet" onclick={() => openSheet('mediciones')}>
+    <span class="big">📈</span>
+    <span><b>Lleva el control de tus números</b><small>Peso, presión, glucosa, oxigenación… toca para anotar la primera.</small></span>
+  </button>
 {:else}
   <div class="chips">
     {#each types as t (t)}
@@ -41,11 +40,13 @@
     {#if points.length >= 2}<div class="plot"><LineChart {points} /></div>{/if}
   </div>
 
-  <h2 class="section-title">Historial<small>{list.length}</small></h2>
-  <div class="list-card">
-    {#each list as m (m.id)}
+  <div class="list-card hist">
+    {#each all ? list : list.slice(0, 3) as m (m.id)}
       <Item r={s.row(m)} onclick={() => openSheet('detail', m, { kind: 'mediciones' })} />
     {/each}
+    {#if list.length > 3}
+      <button class="all" onclick={() => (all = !all)}>{all ? 'Ver menos' : `Ver las ${list.length}`}</button>
+    {/if}
   </div>
 {/if}
 
@@ -55,5 +56,10 @@
   .chart .hero small { font-size: 16px; color: var(--muted); font-weight: 600; }
   .chart .sub b { font-weight: 700; }
   .plot { margin-top: 16px; }
-  .add { margin-top: 16px; }
+  .hist { margin-top: 10px; }
+  .all { width: 100%; padding: 12px; font-size: 14px; font-weight: 600; color: var(--ink-2); border-top: 1px solid var(--ring); }
+  .quiet { display: flex !important; align-items: center; gap: 14px; width: 100%; text-align: left; }
+  .quiet .big { font-size: 30px; }
+  .quiet b { display: block; font-size: 15px; }
+  .quiet small { font-size: 13px; color: var(--muted); }
 </style>

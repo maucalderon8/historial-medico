@@ -1,8 +1,9 @@
 <script>
   import { db, ui, openSheet, setTab, doctorOf, patchItem } from '../lib/db.svelte.js';
-  import { agenda, CITA_ACTIVA, EST_PEND, tintOf, completeReminder, citaIcs, streak, celOf, telHref, waHref } from '../lib/schemas.js';
+  import { agenda, CITA_ACTIVA, EST_PEND, tintOf, completeReminder, citaIcs, celOf, telHref, waHref, SCHEMAS } from '../lib/schemas.js';
   import { todayStr, dateLong, dayLabel, daysTo, rel, time12, dateShort } from '../lib/format.js';
   import Icon from '../components/Icon.svelte';
+  import Mediciones from './Mediciones.svelte';
 
   const t = $derived(ui.today);
   const citas = $derived(db.citas.filter((c) => CITA_ACTIVA(c) && c.fecha >= t).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || ''))));
@@ -29,12 +30,11 @@
   const first = $derived(db.perfil.nombre?.split(' ')[0]);
   const empty = $derived(!db.doctores.length && !db.citas.length && !db.estudios.length);
 
-  function toggleHabit(h) {
-    const log = { ...(h.log || {}) };
-    if (log[t]) delete log[t];
-    else log[t] = true;
-    patchItem('habitos', h.id, { log });
-  }
+  // Pendientes: to-dos with or without a date. Overdue and dated first.
+  const P = SCHEMAS.recordatorios;
+  const pend = $derived(db.recordatorios.filter((r) => !r.hecho).sort(P.sort));
+  const hechos = $derived(db.recordatorios.filter((r) => r.hecho).sort((a, b) => (b.updated || '').localeCompare(a.updated || '')));
+  let verHechos = $state(false);
   const openAgenda = (a) => openSheet('detail', a.it, { kind: a.kind });
 </script>
 
@@ -91,7 +91,35 @@
       </button>
     {/if}
 
-    <h2 class="section-title">Próximos 14 días <small>{items.length ? '' : 'nada pendiente'}</small></h2>
+    <h2 class="section-title"><span>Pendientes <small>{pend.length || ''}</small></span><button class="more" onclick={() => openSheet('recordatorios')}>+ Agregar</button></h2>
+    <div class="list-card todo">
+      {#each pend as r (r.id)}
+        {@const row = P.row(r)}
+        <div class="ag">
+          <button class="chk" onclick={() => completeReminder(r)} aria-label="Marcar hecho"></button>
+          <button class="txt" onclick={() => openSheet('detail', r, { kind: 'recordatorios' })}>
+            <b>{r.titulo}</b>
+            {#if row.sub || row.side}<small>{[row.sub, row.side].filter(Boolean).join(' · ')}</small>{/if}
+          </button>
+          {#if row.badge}<span class="badge {row.badge[1]}">{row.badge[0]}</span>{/if}
+        </div>
+      {:else}
+        <button class="ag none" onclick={() => openSheet('recordatorios')}>Nada pendiente. Toca para anotar algo por hacer.</button>
+      {/each}
+      {#if hechos.length}
+        <button class="all" onclick={() => (verHechos = !verHechos)}>{verHechos ? 'Ocultar hechos' : `Ver hechos (${hechos.length})`}</button>
+        {#if verHechos}
+          {#each hechos.slice(0, 20) as r (r.id)}
+            <div class="ag done">
+              <button class="chk on" onclick={() => patchItem('recordatorios', r.id, { hecho: false })} aria-label="Marcar pendiente"><Icon name="check" size={15} /></button>
+              <button class="txt" onclick={() => openSheet('detail', r, { kind: 'recordatorios' })}><b>{r.titulo}</b></button>
+            </div>
+          {/each}
+        {/if}
+      {/if}
+    </div>
+
+    <h2 class="section-title">Próximos 14 días <small>{items.length ? '' : 'nada agendado'}</small></h2>
     {#if days.length}
       <div class="list-card agenda">
         {#each days as d (d.date)}
@@ -99,11 +127,7 @@
             <span class="dl">{dayLabel(d.date)}</span>
             {#each d.items as a (a.kind + a.it.id)}
               <div class="ag" style:--t={a.tint}>
-                {#if a.kind === 'recordatorios'}
-                  <button class="chk" onclick={() => completeReminder(a.it)} aria-label="Marcar hecho"></button>
-                {:else}
-                  <span class="dot">{a.emoji}</span>
-                {/if}
+                <span class="dot">{a.emoji}</span>
                 <button class="txt" onclick={() => openAgenda(a)}>
                   <b>{a.title}</b>
                   <small>{[time12(a.time), a.sub].filter(Boolean).join(' · ')}</small>
@@ -115,7 +139,7 @@
         {/each}
       </div>
     {:else}
-      <div class="card quiet">Sin citas, estudios ni recordatorios en las próximas dos semanas. 🎉</div>
+      <div class="card quiet">Sin citas ni estudios en las próximas dos semanas. 🎉</div>
     {/if}
   </div>
 
@@ -134,18 +158,8 @@
       </div>
     {/if}
 
-    {#if db.habitos.length}
-      <h2 class="section-title">Hábitos de hoy <button class="more" onclick={() => setTab('habitos')}>Ver</button></h2>
-      <div class="habits">
-        {#each db.habitos as h (h.id)}
-          <button class="habit" class:on={h.log?.[t]} onclick={() => toggleHabit(h)}>
-            <span class="he">{h.emoji || '✨'}</span>
-            <span class="hn">{h.nombre}</span>
-            <small>{h.log?.[t] ? '✓ Hecho' : `🔥 ${streak(h)}`}</small>
-          </button>
-        {/each}
-      </div>
-    {/if}
+    <h2 class="section-title">Mediciones <button class="more" onclick={() => openSheet('mediciones')}>+ Agregar</button></h2>
+    <Mediciones />
 
     {#if meds.length}
       <h2 class="section-title">Tomando actualmente <button class="more" onclick={() => setTab('medicamentos')}>Ver</button></h2>
@@ -162,10 +176,10 @@
 
     <h2 class="section-title">Registro rápido</h2>
     <div class="quick">
+      <button class="card q" onclick={() => openSheet('citas')}><span>🩺</span>Cita</button>
       <button class="card q" onclick={() => openSheet('mediciones')}><span>📈</span>Medición</button>
-      <button class="card q" onclick={() => openSheet('sintomas')}><span>📝</span>Síntoma</button>
       <button class="card q" onclick={() => openSheet('archivos')}><span>📁</span>Documento</button>
-      <button class="card q" onclick={() => openSheet('recordatorios')}><span>🔔</span>Recordatorio</button>
+      <button class="card q" onclick={() => openSheet('recordatorios')}><span>✅</span>Pendiente</button>
     </div>
   </div>
 </div>
@@ -209,6 +223,12 @@
   .dot { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--t) 16%, var(--card)); font-size: 16px; flex: none; box-shadow: inset 3px 0 0 var(--t); }
   .chk { width: 26px; height: 26px; margin: 0 4px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--base); flex: none; transition: background .15s; }
   .chk:active { background: var(--good); }
+  .chk.on { background: var(--good); box-shadow: none; color: #fff; display: grid; place-items: center; }
+  .todo { padding: 6px 0; }
+  .todo .ag { padding: 9px 16px; }
+  .ag.none { width: 100%; color: var(--muted); font-size: 14px; text-align: left; }
+  .ag.done b { text-decoration: line-through; color: var(--muted); font-weight: 500; }
+  .all { width: 100%; padding: 10px 16px 6px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-align: left; border-top: 1px solid var(--ring); margin-top: 4px; }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
   .txt b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .txt small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -222,14 +242,6 @@
   .mt b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mt small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .habits { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-  .habit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow), 0 0 0 1px var(--ring); text-align: left; transition: background .2s, transform .12s var(--ease); }
-  .habit:active { transform: scale(.96); }
-  .habit.on { background: color-mix(in srgb, var(--good) 16%, var(--card)); box-shadow: 0 0 0 1.5px var(--good); }
-  .he { font-size: 22px; }
-  .hn { font-weight: 600; font-size: 14px; line-height: 1.25; }
-  .habit small { font-size: 12px; color: var(--muted); font-weight: 600; }
-  .habit.on small { color: var(--good-ink); }
 
   .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .q { display: flex !important; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px; margin: 0 !important; font-size: 12.5px; font-weight: 600; text-align: center !important; }
