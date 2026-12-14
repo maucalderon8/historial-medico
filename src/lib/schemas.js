@@ -10,7 +10,8 @@ export const tintOf = (doctorId) => {
 };
 
 const CITA_ACTIVA = (c) => c.estado !== 'realizada' && c.estado !== 'cancelada';
-const EST_PEND = (e) => e.estado === 'pendiente' || e.estado === 'agendado';
+// Estudios are either agendado or hecho; old 'pendiente' counts as agendado and 'entregado' as hecho.
+const EST_PEND = (e) => e.estado !== 'realizado' && e.estado !== 'entregado';
 const dt = (it) => (it.fecha || '9999') + (it.hora || '');
 const join = (...xs) => xs.filter(Boolean).join(' · ');
 
@@ -48,7 +49,7 @@ export const MEDICIONES = {
 export const medLabel = (m) => (m.tipo === 'otro' && m.nombre ? m.nombre : MEDICIONES[m.tipo]?.label || m.tipo);
 
 const ESTADO_CITA = { pendiente: ['Confirmada', 'info'], confirmada: ['Confirmada', 'info'], realizada: ['Realizada', 'good'], cancelada: ['Cancelada', 'bad'] };
-const ESTADO_EST = { pendiente: ['Por hacer', 'warn'], agendado: ['Agendado', 'info'], realizado: ['Esperando resultados', ''], entregado: ['Resultados listos', 'good'] };
+const ESTADO_EST = { pendiente: ['Agendado', 'info'], agendado: ['Agendado', 'info'], realizado: ['Hecho', 'good'], entregado: ['Hecho', 'good'] };
 const DOC_ESTUDIO = ['analisis', 'imagen', 'informe'];
 const docFecha = (a) => (a._kind === 'medicamentos' ? a.inicio : a.fecha) || '';
 const TIPO_DOC = { analisis: ['flask', 'Análisis'], receta: ['receta', 'Receta'], imagen: ['scan', 'Imagen'], informe: ['file-text', 'Informe'], factura: ['receipt', 'Factura'], otro: ['clip', 'Otro'] };
@@ -210,45 +211,44 @@ export const SCHEMAS = {
     fields: [
       { k: 'nombre', label: 'Estudio', type: 'text', req: true, ph: 'Química sanguínea, ultrasonido…' },
       { k: 'doctor', label: 'Lo pidió', type: 'doctor' },
-      { k: 'estado', label: 'Estado', type: 'seg', opts: [['pendiente', 'Por hacer'], ['agendado', 'Agendado'], ['realizado', 'Hecho'], ['entregado', 'Resultados']] },
-      { k: 'limite', label: 'Hacerlo antes de', type: 'date', half: 1 },
-      { k: 'fecha', label: 'Fecha agendada / hecha', type: 'date', half: 2 },
-      { k: 'hora', label: 'Hora', type: 'time', half: 1 },
-      { k: 'laboratorio', label: 'Laboratorio', type: 'text', half: 2 },
+      { k: 'estado', label: 'Estado', type: 'seg', opts: [['agendado', 'Agendado'], ['realizado', 'Hecho']] },
+      { k: 'fecha', label: 'Fecha', type: 'date', half: 1 },
+      { k: 'hora', label: 'Hora', type: 'time', half: 2 },
+      { k: 'laboratorio', label: 'Laboratorio', type: 'text' },
       { k: 'preparacion', label: 'Preparación', type: 'text', ph: 'Ayuno de 8 h, vejiga llena…' },
       { k: 'resultados', label: 'Resultados / valores importantes', type: 'textarea' },
       { k: 'file', label: 'Resultado (PDF o foto)', type: 'file' }
     ],
-    defaults: () => ({ estado: 'pendiente' }),
+    defaults: () => ({ estado: 'agendado' }),
+    load: (e) => ({ ...e, estado: EST_PEND(e) ? 'agendado' : 'realizado' }),
     filters: [
-      { id: 'pend', label: 'Pendientes', fn: EST_PEND },
+      { id: 'pend', label: 'Agendados', fn: EST_PEND },
       { id: 'hechos', label: 'Hechos', fn: (e) => !EST_PEND(e) },
       { id: 'todos', label: 'Todos', fn: () => true }
     ],
-    sort: (a, b) => (a.estado === 'agendado' ? a.fecha : a.limite || a.fecha || '9999').localeCompare(b.estado === 'agendado' ? b.fecha : b.limite || b.fecha || '9999'),
+    sort: (a, b, f) => (EST_PEND(a) - EST_PEND(b)) * (f === 'todos' ? -1 : 0) || (EST_PEND(a) ? (a.fecha || '9999').localeCompare(b.fecha || '9999') : (b.fecha || '').localeCompare(a.fecha || '')),
     title: (e) => e.nombre,
     row: (e) => {
-      const late = EST_PEND(e) && e.limite && daysTo(e.limite) < 0;
+      const late = EST_PEND(e) && e.fecha && daysTo(e.fecha) < 0;
       const [st, tone] = ESTADO_EST[e.estado] || ['', ''];
       return {
         icon: 'estudios', tint: tintOf(e.doctor),
         title: e.nombre,
-        sub: join(doctorName(e.doctor), e.estado === 'agendado' && e.fecha ? `${dateMed(e.fecha)} ${time12(e.hora)}` : e.limite && EST_PEND(e) ? `antes del ${dateShort(e.limite)}` : e.fecha ? dateShort(e.fecha) : '', e.preparacion && `Prep.: ${e.preparacion}`),
-        badge: late ? ['Vencido', 'bad'] : [st, tone],
+        sub: join(doctorName(e.doctor), EST_PEND(e) && e.fecha ? `${dateMed(e.fecha)} ${time12(e.hora)}`.trim() : e.fecha ? dateShort(e.fecha) : '', EST_PEND(e) && e.preparacion && `Prep.: ${e.preparacion}`),
+        badge: late ? ['¿Ya te lo hiciste?', 'warn'] : [st, tone],
         clip: !!e.fileId
       };
     },
     detail: (e) => [
       ['Pedido por', doctorName(e.doctor)], ['Estado', ESTADO_EST[e.estado]?.[0]],
-      ['Hacerlo antes de', e.limite && `${dateLong(e.limite)} (${rel(e.limite)})`],
       ['Fecha', join(dateLong(e.fecha), time12(e.hora))], ['Laboratorio', e.laboratorio],
       ['Preparación', e.preparacion], ['Resultados', e.resultados]
     ],
     actions: (e) => [
-      e.estado === 'pendiente' && { icon: 'calendar', label: 'Ya lo agendé', run: () => openSheet('estudios', e, { preset: { estado: 'agendado' } }) },
-      e.estado === 'agendado' && e.fecha && { icon: 'calendar-add', label: 'A mi calendario', run: () => downloadIcs({ id: e.id, title: `Estudio: ${e.nombre}`, date: e.fecha, time: e.hora, location: e.laboratorio, notes: e.preparacion ? `Preparación: ${e.preparacion}` : '', alarms: [1440, 60] }) },
+      EST_PEND(e) && !e.fecha && { icon: 'calendar', label: 'Poner fecha', run: () => openSheet('estudios', e) },
+      EST_PEND(e) && e.fecha && { icon: 'calendar-add', label: 'A mi calendario', run: () => downloadIcs({ id: e.id, title: `Estudio: ${e.nombre}`, date: e.fecha, time: e.hora, location: e.laboratorio, notes: e.preparacion ? `Preparación: ${e.preparacion}` : '', alarms: [1440, 60] }) },
       EST_PEND(e) && { icon: 'check', label: 'Ya me lo hice', run: () => patchItem('estudios', e.id, { estado: 'realizado', fecha: e.fecha || todayStr() }) },
-      e.estado === 'realizado' && { icon: 'file', label: 'Subir resultados', run: () => openSheet('estudios', e, { preset: { estado: 'entregado' } }) }
+      !EST_PEND(e) && !e.fileId && { icon: 'file', label: 'Subir resultado', run: () => openSheet('estudios', e) }
     ]
   },
 
@@ -448,7 +448,7 @@ export function agenda(days = 14) {
   const until = addDays(t, days);
   const out = [];
   for (const c of db.citas) if (CITA_ACTIVA(c) && c.fecha >= t && c.fecha <= until) out.push({ kind: 'citas', it: c, date: c.fecha, time: c.hora, icon: 'doctores', title: doctorName(c.doctor) || c.motivo || 'Cita', sub: join(doctorOf(c.doctor)?.especialidad, c.motivo), tint: tintOf(c.doctor) });
-  for (const e of db.estudios) if (e.estado === 'agendado' && e.fecha && e.fecha >= t && e.fecha <= until) out.push({ kind: 'estudios', it: e, date: e.fecha, time: e.hora, icon: 'estudios', title: e.nombre, sub: join(e.laboratorio, e.preparacion && `Prep.: ${e.preparacion}`), tint: tintOf(e.doctor) });
+  for (const e of db.estudios) if (EST_PEND(e) && e.fecha && e.fecha >= t && e.fecha <= until) out.push({ kind: 'estudios', it: e, date: e.fecha, time: e.hora, icon: 'estudios', title: e.nombre, sub: join(e.laboratorio, e.preparacion && `Prep.: ${e.preparacion}`), tint: tintOf(e.doctor) });
   return out.sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
 }
 export { CITA_ACTIVA, EST_PEND };
