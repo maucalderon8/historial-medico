@@ -1,7 +1,7 @@
 <script>
   import { snapshot, replaceAll, resetLocal, recordCount, closeSheet, toast, KINDS, openSheet } from '../lib/db.svelte.js';
   import { todayStr } from '../lib/format.js';
-  import { enabled as cloudEnabled, sync } from '../lib/sync.svelte.js';
+  import { sync } from '../lib/sync.svelte.js';
   import { exportFiles, importFiles, clearFiles } from '../lib/files.js';
   import { canNotify, notifyOn, askNotify } from '../lib/notify.js';
   import Account from './Account.svelte';
@@ -15,7 +15,7 @@
     try {
       const data = snapshot();
       const ids = KINDS.flatMap((k) => data[k].map((r) => r.fileId).filter(Boolean));
-      const files = await exportFiles(ids, sync.user?.id);
+      const files = await exportFiles(ids);
       const blob = new Blob([JSON.stringify({ app: 'mi-salud', version: 2, data, files })], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -36,7 +36,7 @@
       // Also accepts backups of the first version (historial-medico).
       const data = j.app === 'mi-salud' ? j.data : j.app === 'historial-medico' ? j.data : null;
       if (!data) throw new Error();
-      if (!confirm(`Se reemplazarán los datos actuales${sync.user ? ' (aquí y en tu cuenta)' : ''} con los del respaldo. ¿Continuar?`)) return;
+      if (!confirm(`Se reemplazarán los datos actuales${sync.loggedIn ? ' (aquí y en tu cuenta)' : ''} con los del respaldo. ¿Continuar?`)) return;
       busy = true;
       await importFiles(j.files);
       replaceAll(data);
@@ -56,9 +56,9 @@
   }
 
   async function wipe() {
-    if (!confirm(`¿Borrar TODOS tus datos${sync.user ? ', también en tu cuenta' : ''}? No se puede deshacer.`) || !confirm('¿Seguro? Descarga un respaldo antes si lo necesitas.')) return;
+    if (!confirm(`¿Borrar TODOS tus datos${sync.loggedIn ? ', también en tu cuenta' : ''}? No se puede deshacer.`) || !confirm('¿Seguro? Descarga un respaldo antes si lo necesitas.')) return;
     replaceAll({});
-    if (!sync.user) {
+    if (!sync.loggedIn) {
       resetLocal();
       await clearFiles();
     }
@@ -67,7 +67,7 @@
   }
 </script>
 
-{#if cloudEnabled}<Account />{/if}
+{#if sync.cloud}<Account />{/if}
 
 <h3>Avisos</h3>
 <div class="list">
@@ -78,7 +78,7 @@
 <p class="note">Te avisa de citas (un día antes y el mismo día), recordatorios y medicamentos por resurtir mientras la app está abierta o instalada. Para avisos garantizados usa “A mi calendario” en cada cita.</p>
 
 <h3>Tus datos</h3>
-<p class="note">{sync.user ? `${recordCount()} registros, guardados aquí y respaldados en tu cuenta.` : `Se guardan solo en este dispositivo (${recordCount()} registros). Descarga un respaldo de vez en cuando.`}</p>
+<p class="note">{sync.loggedIn ? `${recordCount()} registros, guardados aquí y respaldados en tu cuenta.` : `Se guardan solo en este dispositivo (${recordCount()} registros). Descarga un respaldo de vez en cuando.`}</p>
 <div class="list">
   <button onclick={() => openSheet('resumen')}>Resumen para el doctor<span>imprimir o PDF</span></button>
   <button onclick={exportData} disabled={busy}>Descargar respaldo<span>{busy ? 'preparando…' : '.json con archivos'}</span></button>

@@ -1,82 +1,77 @@
-// Cloud sync with Supabase (same approach as Finanzas): every record is a row of
-// salud_records, protected by row-level security so each person only sees their own.
-import { supabase, enabled, TABLE } from './supabase.js';
-import { db, dirty, saveDirty, setOnChange, setOnFileOrphan, applyData, resetLocal, snapshot, recordCount, openSheet, KINDS } from './db.svelte.js';
-import { pushFiles, markAllForUpload, clearFiles, deleteFile, setOnFilesChange } from './files.js';
+// Cloud sync with the app's own API on Vercel (Neon Postgres + private Vercel Blob).
+// The app is offline-first: everything lives on the device and changes are pushed when
+// there is a connection. One password (APP_PASSWORD) protects the data.
+import { db, dirty, saveDirty, setOnChange, setOnFileOrphan, applyData, resetLocal, snapshot, recordCount, KINDS } from './db.svelte.js';
+import { pushFiles, markAllForUpload, clearFiles, deleteFile, setOnFilesChange, setCloudFiles } from './files.js';
 
-export { enabled };
+const LINK_KEY = 'salud.v1.linked';
 
-const LINK_KEY = 'salud.v1.syncUser';
-const PAGE = 1000;
+// cloud: the server has a database · auth: APP_PASSWORD is set · files: Blob store connected
+export const sync = $state({ ready: false, cloud: false, auth: false, files: false, loggedIn: false, linking: false, status: 'idle', last: null, error: '' });
 
-export const sync = $state({ user: null, status: 'idle', last: null, error: '', recovery: false, ready: !enabled, linking: false });
-
-const linkedUser = () => {
+const linked = () => {
   try {
-    return localStorage.getItem(LINK_KEY);
+    return localStorage.getItem(LINK_KEY) === '1';
   } catch {
-    return null;
+    return false;
   }
 };
-const setLinkedUser = (id) => {
+const setLinked = (on) => {
   try {
-    id ? localStorage.setItem(LINK_KEY, id) : localStorage.removeItem(LINK_KEY);
+    on ? localStorage.setItem(LINK_KEY, '1') : localStorage.removeItem(LINK_KEY);
   } catch {}
 };
 
-// ── Auth (email + password, everything inside the app) ────────────
-const redirectTo = () => location.origin;
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    credentials: 'same-origin',
+    ...opts,
+    headers: opts.body ? { 'content-type': 'application/json', ...opts.headers } : opts.headers
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== '/api/login') {
+    sync.loggedIn = false;
+    setCloudFiles(false);
+  }
+  if (!res.ok) throw Object.assign(new Error(data.error || `Error ${res.status}`), { status: res.status });
+  return data;
+}
 
-export async function signIn(email, password) {
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-}
-/** Returns true when the account still needs its email confirmed. */
-export async function signUp(email, password) {
-  const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo() } });
-  if (error) throw error;
-  if (data.user && !data.user.identities?.length) throw new Error('User already registered');
-  return !data.session;
-}
-export async function resendConfirmation(email) {
-  const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirectTo() } });
-  if (error) throw error;
-}
-export async function sendPasswordReset(email) {
-  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: redirectTo() });
-  if (error) throw error;
-}
-export async function setNewPassword(password) {
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) throw error;
-  sync.recovery = false;
+// ── Session ───────────────────────────────────────────────────────
+export async function login(password) {
+  await api('/api/login', { method: 'POST', body: JSON.stringify({ password }) });
+  sync.loggedIn = true;
+  setCloudFiles(sync.files);
+  await onSignedIn();
 }
 
 export const hasPending = () => dirty.all || dirty.keys.size > 0;
 
-/** Signs out and wipes this device. Pending changes are uploaded first unless `force`. */
-export async function signOut({ force = false } = {}) {
+/** Closes the session on this device and wipes it. Pending changes are uploaded first unless `force`. */
+export async function logout({ force = false } = {}) {
   if (!force) {
     await syncNow();
     if (hasPending()) return false;
   }
-  await supabase.auth.signOut({ scope: 'local' });
-  setLinkedUser(null);
+  await api('/api/logout', { method: 'POST' }).catch(() => {});
+  sync.loggedIn = false;
+  setCloudFiles(false);
+  setLinked(false);
   resetLocal();
   await clearFiles();
   return true;
 }
 
-// ── Rows ──────────────────────────────────────────────────────────
-function rowFor(uid, kind, id) {
-  if (kind === 'perfil') return { user_id: uid, kind, id: 'perfil', data: snapshot().perfil };
+// ── Push / pull ───────────────────────────────────────────────────
+const rowOf = (kind, id) => {
+  if (kind === 'perfil') return { kind, id: 'perfil', data: snapshot().perfil };
   const rec = db[kind]?.find((r) => r.id === id);
-  return rec ? { user_id: uid, kind, id, data: $state.snapshot(rec) } : null;
-}
-function allRows(uid) {
+  return rec ? { kind, id, data: $state.snapshot(rec) } : null;
+};
+function allRows() {
   const d = snapshot();
-  const rows = [{ user_id: uid, kind: 'perfil', id: 'perfil', data: d.perfil }];
-  for (const kind of KINDS) for (const r of d[kind]) rows.push({ user_id: uid, kind, id: r.id, data: r });
+  const rows = [{ kind: 'perfil', id: 'perfil', data: d.perfil }];
+  for (const kind of KINDS) for (const r of d[kind]) rows.push({ kind, id: r.id, data: r });
   return rows;
 }
 function rowsToData(rows) {
@@ -88,57 +83,34 @@ function rowsToData(rows) {
   }
   return out;
 }
+const fetchRows = async () => (await api('/api/records')).rows;
 
-async function fetchAll() {
-  const rows = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from(TABLE).select('kind,id,data').order('kind').order('id').range(from, from + PAGE - 1);
-    if (error) throw error;
-    rows.push(...data);
-    if (data.length < PAGE) return rows;
-  }
-}
-
-async function upsertRows(rows) {
-  const now = new Date().toISOString();
-  for (let i = 0; i < rows.length; i += 500) {
-    const chunk = rows.slice(i, i + 500).map((r) => ({ ...r, updated_at: now }));
-    const { error } = await supabase.from(TABLE).upsert(chunk, { onConflict: 'user_id,kind,id' });
-    if (error) throw error;
-  }
-}
-
-async function push(uid) {
-  await pushFiles(uid);
+async function push() {
+  await pushFiles();
   if (dirty.all) {
-    const { error } = await supabase.from(TABLE).delete().eq('user_id', uid);
-    if (error) throw error;
-    await upsertRows(allRows(uid));
+    await api('/api/records', { method: 'POST', body: JSON.stringify({ replaceAll: true, upserts: allRows() }) });
     dirty.all = false;
     saveDirty();
   }
   const keys = [...dirty.keys];
   if (!keys.length) return;
-  const puts = [];
-  const dels = {};
+  const upserts = [];
+  const deletes = [];
   for (const k of keys) {
-    const [kind, id] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
-    const row = rowFor(uid, kind, id);
-    if (row) puts.push(row);
-    else (dels[kind] ||= []).push(id);
+    const i = k.indexOf(':');
+    const kind = k.slice(0, i);
+    const id = k.slice(i + 1);
+    const row = rowOf(kind, id);
+    row ? upserts.push(row) : deletes.push({ kind, id });
   }
-  await upsertRows(puts);
-  for (const [kind, ids] of Object.entries(dels)) {
-    const { error } = await supabase.from(TABLE).delete().eq('kind', kind).in('id', ids);
-    if (error) throw error;
-  }
-  for (const k of keys) dirty.keys.delete(k);
+  await api('/api/records', { method: 'POST', body: JSON.stringify({ upserts, deletes }) });
+  for (const k of keys) dirty.keys.delete(k); // edits made meanwhile stay queued
   saveDirty();
 }
 
 async function pull() {
-  const rows = await fetchAll();
-  if (hasPending()) return false; // edits made while downloading win; retry next round
+  const rows = await fetchRows();
+  if (hasPending()) return false; // edits made while downloading win; retry
   applyData(rowsToData(rows));
   return true;
 }
@@ -147,7 +119,7 @@ let running = null;
 let again = false;
 
 export function syncNow() {
-  if (!enabled || !sync.user) return Promise.resolve();
+  if (!sync.cloud || !sync.loggedIn) return Promise.resolve();
   if (running) {
     again = true;
     return running;
@@ -161,7 +133,7 @@ export function syncNow() {
     try {
       do {
         again = false;
-        await push(sync.user.id);
+        await push();
         if (!(await pull())) again = true;
       } while (again);
       sync.status = 'idle';
@@ -169,11 +141,7 @@ export function syncNow() {
       sync.last = Date.now();
     } catch (e) {
       sync.status = navigator.onLine ? 'error' : 'offline';
-      sync.error = /relation .* does not exist|could not find the table/i.test(e?.message || '')
-        ? 'Falta crear la tabla: corre supabase/schema.sql en el SQL Editor de Supabase.'
-        : /bucket not found/i.test(e?.message || '')
-          ? 'Falta crear el espacio de archivos: corre supabase/schema.sql en Supabase.'
-          : e?.message || String(e);
+      sync.error = e?.message || String(e);
     }
   })().finally(() => (running = null));
   return running;
@@ -185,18 +153,15 @@ function schedule(ms = 1200) {
   timer = setTimeout(syncNow, ms);
 }
 
-/** First sign-in on this device: combine with the cloud or take only the cloud copy. */
-async function linkDevice(uid) {
-  const cloud = rowsToData(await fetchAll());
+/** First sign-in on this device: combine with the cloud copy, or take only the cloud's. */
+async function linkDevice() {
+  const cloud = rowsToData(await fetchRows());
   const cloudCount = KINDS.reduce((a, k) => a + cloud[k].length, 0) + (Object.keys(cloud.perfil).length ? 1 : 0);
   const localCount = recordCount();
-
   if (!cloudCount) {
     dirty.all = true;
     await markAllForUpload();
-  } else if (!localCount || !confirm(
-    `Tu cuenta ya tiene datos guardados.\n\nAceptar: combinarlos con los ${localCount} registros de este dispositivo.\nCancelar: usar solo los de la nube.`
-  )) {
+  } else if (!localCount || !confirm(`Tu nube ya tiene datos guardados.\n\nAceptar: combinarlos con los ${localCount} registros de este dispositivo.\nCancelar: usar solo los de la nube.`)) {
     dirty.all = false;
     dirty.keys.clear();
     applyData(cloud);
@@ -212,15 +177,15 @@ async function linkDevice(uid) {
     await markAllForUpload();
   }
   saveDirty();
-  setLinkedUser(uid);
+  setLinked(true);
 }
 
-async function onSignedIn(user) {
-  if (linkedUser() !== user.id) {
-    sync.status = 'syncing';
+async function onSignedIn() {
+  if (!linked()) {
     sync.linking = true;
+    sync.status = 'syncing';
     try {
-      await linkDevice(user.id);
+      await linkDevice();
     } catch (e) {
       sync.status = 'error';
       sync.error = e?.message || String(e);
@@ -232,27 +197,24 @@ async function onSignedIn(user) {
   await syncNow();
 }
 
-export function initSync() {
+/** Call once at startup. */
+export async function initSync() {
   setOnFileOrphan((id) => deleteFile(id));
-  if (!enabled) return;
-  setOnChange(() => sync.user && schedule());
-  setOnFilesChange(() => sync.user && schedule());
-  supabase.auth.onAuthStateChange((event, session) => {
-    if (event === 'PASSWORD_RECOVERY') {
-      sync.recovery = true;
-      setTimeout(() => openSheet('settings'), 0);
-    }
-    const user = session?.user;
-    if (user && (!sync.user || sync.user.id !== user.id)) {
-      sync.user = { id: user.id, email: user.email };
-      setTimeout(() => onSignedIn(user), 0);
-    } else if (!user) {
-      sync.user = null;
-      sync.status = 'idle';
-    }
-    sync.ready = true;
-  });
+  setOnChange(() => sync.loggedIn && schedule());
+  setOnFilesChange(() => sync.loggedIn && schedule());
   window.addEventListener('online', () => schedule(300));
-  window.addEventListener('offline', () => sync.user && (sync.status = 'offline'));
+  window.addEventListener('offline', () => sync.loggedIn && (sync.status = 'offline'));
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && schedule(300));
+
+  try {
+    const s = await api('/api/session');
+    Object.assign(sync, { cloud: s.cloud && s.auth, auth: s.auth, files: s.files, loggedIn: s.loggedIn });
+    if (s.cloud && !s.auth) sync.error = 'Falta configurar APP_PASSWORD y SESSION_SECRET en Vercel.';
+  } catch {
+    // Offline (or no API, e.g. plain static hosting): a device that was linked keeps working.
+    if (linked()) Object.assign(sync, { cloud: true, auth: true, files: true, loggedIn: true, status: 'offline' });
+  }
+  setCloudFiles(sync.cloud && sync.files && sync.loggedIn);
+  sync.ready = true;
+  if (sync.cloud && sync.loggedIn) onSignedIn();
 }

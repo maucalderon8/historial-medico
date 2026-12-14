@@ -1,5 +1,5 @@
 // Offline support: network-first for pages (so updates arrive), cache-first for hashed assets.
-const CACHE = 'salud-v1';
+const CACHE = 'salud-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -23,7 +23,9 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  // Never cache the API: session, medical data and files always come from the server.
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
 
   if (req.mode === 'navigate') {
     e.respondWith(

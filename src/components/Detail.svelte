@@ -3,7 +3,6 @@
   import { byId, openSheet, closeSheet, removeItem } from '../lib/db.svelte.js';
   import { SCHEMAS } from '../lib/schemas.js';
   import { openFile } from '../lib/files.js';
-  import { sync } from '../lib/sync.svelte.js';
   import Icon from './Icon.svelte';
 
   let { item, kind } = $props();
@@ -50,7 +49,7 @@
 {/if}
 
 {#if it.fileId}
-  <button class="file" onclick={() => openFile(it.fileId, it.fileName, sync.user?.id)}>
+  <button class="file" onclick={() => openFile(it.fileId, it.fileName)}>
     <span class="fi"><Icon name="file" size={22} /></span>
     <span class="fn"><b>{it.fileName || 'Archivo'}</b><small>Toca para abrir</small></span>
     <Icon name="right" size={18} />

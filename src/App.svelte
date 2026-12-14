@@ -2,7 +2,7 @@
   import { fade, fly } from 'svelte/transition';
   import { ui, setTab, openSheet, closeSheet, runToastAction } from './lib/db.svelte.js';
   import { SCHEMAS } from './lib/schemas.js';
-  import { enabled as cloudEnabled, sync } from './lib/sync.svelte.js';
+  import { sync } from './lib/sync.svelte.js';
   import Icon from './components/Icon.svelte';
   import Sheet from './components/Sheet.svelte';
   import ItemForm from './components/ItemForm.svelte';
@@ -49,7 +49,7 @@
     const s = SCHEMAS[sh.type];
     return sh.item ? `Editar ${s.one}` : s.new;
   });
-  const gate = $derived(!cloudEnabled ? 'app' : !sync.ready ? 'loading' : !sync.user ? 'auth' : sync.linking ? 'linking' : 'app');
+  const gate = $derived(!sync.ready ? 'loading' : !sync.cloud ? 'app' : !sync.loggedIn ? 'auth' : sync.linking ? 'linking' : 'app');
   let dir = $state(1);
 
   function go(id) {
@@ -110,7 +110,7 @@
           <button class="back" onclick={() => go('mas')}><Icon name="left" size={18} />Más</button>
         {/if}
         <h1>{tab.label}</h1>
-        {#if cloudEnabled && sync.user}
+        {#if sync.cloud && sync.loggedIn}
           <span class="sync" title={sync.status === 'error' ? sync.error : ''}><i class="status-dot" style:background={sync.status === 'idle' ? 'var(--good)' : sync.status === 'error' ? 'var(--bad)' : sync.status === 'syncing' ? 'var(--warn)' : 'var(--muted)'}></i></span>
         {/if}
         <button class="icon-btn" onclick={() => openSheet('settings')} aria-label="Ajustes"><Icon name="gear" size={21} /></button>

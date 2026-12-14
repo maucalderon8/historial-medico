@@ -12,9 +12,9 @@
       {#if message}<p class="msg">{message}</p>{/if}
     {:else}
       <h1>Mi Salud</h1>
-      <p class="tag">Tus citas, doctores, estudios y medicamentos en un solo lugar. Inicia sesión para empezar.</p>
+      <p class="tag">Tus citas, doctores, estudios y medicamentos en un solo lugar.</p>
       <div class="form"><Account full /></div>
-      <p class="fine">Tu información médica es privada: solo tú puedes verla, desde cualquier dispositivo donde inicies sesión.</p>
+      <p class="fine">Tu información médica vive en tu base de datos privada y solo se abre con tu contraseña.</p>
     {/if}
   </div>
 </div>

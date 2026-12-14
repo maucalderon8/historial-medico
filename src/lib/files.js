@@ -1,8 +1,11 @@
 // Attached files (recetas, análisis, fotos, PDFs). Kept in IndexedDB on the device and,
-// with a signed-in account, uploaded to a private Supabase Storage bucket.
+// with the cloud set up, uploaded to a private Vercel Blob store.
 import { uid } from './format.js';
-import { supabase, enabled, BUCKET } from './supabase.js';
 import { toast } from './db.svelte.js';
+
+// Set by the sync layer: true when the server has a Blob store and this device is signed in.
+let cloudFiles = false;
+export const setCloudFiles = (on) => (cloudFiles = on);
 
 const DB_NAME = 'salud-files';
 const PENDING_DEL = 'salud.v1.fileDeletes';
@@ -60,7 +63,7 @@ export async function addFile(file, replaceId = null) {
 export async function deleteFile(id) {
   if (!id) return;
   await idbDel(id).catch(() => {});
-  if (enabled) {
+  if (cloudFiles) {
     const list = pendingDeletes();
     list.push(id);
     localStorage.setItem(PENDING_DEL, JSON.stringify(list));
@@ -76,21 +79,22 @@ const pendingDeletes = () => {
 };
 
 /** Local copy, or downloads it from the account (and keeps it for offline use). */
-export async function getFile(id, userId) {
+export async function getFile(id) {
   const local = await idbGet(id);
   if (local) return local;
-  if (!enabled || !userId) return null;
-  const { data, error } = await supabase.storage.from(BUCKET).download(`${userId}/${id}`);
-  if (error || !data) return null;
+  if (!cloudFiles) return null;
+  const res = await fetch(`/api/files?id=${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+  if (!res.ok) return null;
+  const data = await res.blob();
   const f = { name: id, type: data.type, blob: data, uploaded: true };
   await idbPut(id, f);
   return f;
 }
 
-export async function openFile(id, name, userId) {
+export async function openFile(id, name) {
   // Open the tab synchronously (inside the tap) so iOS doesn't block it as a pop-up.
   const w = window.open('', '_blank');
-  const f = await getFile(id, userId).catch(() => null);
+  const f = await getFile(id).catch(() => null);
   if (!f) {
     w?.close();
     return toast(navigator.onLine ? 'No se encontró el archivo' : 'Necesitas conexión para descargar el archivo');
@@ -107,18 +111,22 @@ export async function openFile(id, name, userId) {
 }
 
 /** Uploads new files and removes deleted ones in the cloud. */
-export async function pushFiles(userId) {
+export async function pushFiles() {
+  if (!cloudFiles) return;
   const all = await idbAll();
-  for (const [id, f] of Object.entries(all)) {
-    if (f.uploaded) continue;
-    const { error } = await supabase.storage.from(BUCKET).upload(`${userId}/${id}`, f.blob, { upsert: true, contentType: f.type || 'application/octet-stream' });
-    if (error) throw error;
-    await idbPut(id, { ...f, uploaded: true });
+  const pending = Object.entries(all).filter(([, f]) => !f.uploaded);
+  if (pending.length) {
+    // Straight from the browser to the private Blob store (the server only issues a token).
+    const { upload } = await import('@vercel/blob/client');
+    for (const [id, f] of pending) {
+      await upload(`salud/${id}`, f.blob, { access: 'private', handleUploadUrl: '/api/blob-upload', contentType: f.type || undefined });
+      await idbPut(id, { ...f, uploaded: true });
+    }
   }
   const dels = pendingDeletes();
   if (dels.length) {
-    const { error } = await supabase.storage.from(BUCKET).remove(dels.map((id) => `${userId}/${id}`));
-    if (error) throw error;
+    const res = await fetch('/api/files', { method: 'DELETE', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: dels }) });
+    if (!res.ok) throw new Error('No se pudieron borrar archivos en la nube');
     localStorage.removeItem(PENDING_DEL);
   }
 }
@@ -142,10 +150,10 @@ const toDataUrl = (blob) => new Promise((res) => {
 });
 
 /** For backups: every referenced file as a data URL. */
-export async function exportFiles(ids, userId) {
+export async function exportFiles(ids) {
   const out = {};
   for (const id of ids) {
-    const f = await getFile(id, userId).catch(() => null);
+    const f = await getFile(id).catch(() => null);
     if (f) out[id] = { name: f.name, type: f.type, data: await toDataUrl(f.blob) };
   }
   return out;
