@@ -1,7 +1,7 @@
 <script>
   import { db, ui, openSheet, setTab, doctorOf, patchItem } from '../lib/db.svelte.js';
-  import { CITA_ACTIVA, tintOf, completeReminder, SCHEMAS } from '../lib/schemas.js';
-  import { rel, time12 } from '../lib/format.js';
+  import { CITA_ACTIVA, tintOf, completeReminder, SCHEMAS, horasDe, cadaLabel } from '../lib/schemas.js';
+  import { rel, time12, nowTime } from '../lib/format.js';
   import Icon from '../components/Icon.svelte';
   import GlobalSearch from '../components/GlobalSearch.svelte';
 
@@ -13,6 +13,18 @@
   const hoy = $derived(citas.filter((c) => c.fecha === t));
   const despues = $derived(citas.filter((c) => c.fecha !== t).slice(0, Math.max(0, 4 - hoy.length)));
   const shown = $derived(hoy.length + despues.length);
+
+  // Medicinas I'm taking, with today's dose times; the next dose is highlighted.
+  const ahora = $derived((ui.today, nowTime()));
+  const meds = $derived(
+    db.medicamentos
+      .filter((m) => m.activo && !(m.fin && m.fin < t) && !(m.inicio && m.inicio > t))
+      .map((m) => {
+        const horas = horasDe(m).length ? horasDe(m) : m.hora ? [m.hora] : [];
+        return { m, horas, prox: [...horas].sort().find((h) => h >= ahora) };
+      })
+      .sort((a, b) => (a.prox || a.horas[0] || '99').localeCompare(b.prox || b.horas[0] || '99') || a.m.nombre.localeCompare(b.m.nombre))
+  );
 
   // Pendientes: to-dos with or without a date. Overdue and dated first.
   const P = SCHEMAS.recordatorios;
@@ -51,6 +63,21 @@
       </button>
     {/if}
 
+
+    {#if meds.length}
+      <h2 class="section-title"><span>Medicinas <small>{meds.length}</small></span><button class="more" onclick={() => setTab('medicamentos')}>Ver todas</button></h2>
+      <div class="list-card meds">
+        {#each meds as { m, horas, prox } (m.id)}
+          <button class="md" onclick={() => openSheet('detail', m, { kind: 'medicamentos' })}>
+            <span class="mi" style:--t={tintOf(m.doctor)}><Icon name="medicamentos" size={18} /></span>
+            <span class="mt"><b>{m.nombre}</b><small>{[m.dosis, +m.cada >= 24 && cadaLabel(m.cada), !horas.length && (m.frecuencia || m.horario)].filter(Boolean).join(' · ') || 'Sin horario'}</small></span>
+            {#if horas.length}
+              <span class="hrs">{#each horas as h (h)}<i class:next={h === prox}>{time12(h)}</i>{/each}</span>
+            {/if}
+          </button>
+        {/each}
+      </div>
+    {/if}
   </div>
 
   <div class="col">
@@ -113,6 +140,13 @@
   .rel { font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; flex: none; }
   .today-b { flex: none; background: var(--t); color: #fff; }
 
+  .meds { padding: 2px 0; }
+  .md { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 16px; text-align: left; }
+  .md + .md { border-top: 1px solid var(--line); }
+  .mi { width: 36px; height: 36px; border-radius: 11px; flex: none; display: grid; place-items: center; color: var(--t); background: color-mix(in srgb, var(--t) 14%, var(--card)); }
+  .hrs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 46%; flex: none; }
+  .hrs i { font-style: normal; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 99px; background: var(--card-2); color: var(--ink-2); white-space: nowrap; }
+  .hrs i.next { background: var(--accent); color: var(--on-accent); }
   .quiet-box { display: flex !important; align-items: center; gap: 14px; width: 100%; text-align: left; }
   .quiet-box b { display: block; font-size: 15px; }
   .quiet-box small { font-size: 13px; color: var(--muted); }
@@ -131,5 +165,5 @@
   .all { width: 100%; padding: 11px 16px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-align: left; border-top: 1px solid var(--line); }
   button.card { transition: transform .12s var(--ease); }
   button.card:active, .lc:active { transform: scale(.99); }
-  @media (hover: hover) and (pointer: fine) { .lc:hover, .ag:hover { background: var(--card-2); } button.card:hover { box-shadow: var(--shadow), 0 0 0 1px var(--base); } }
+  @media (hover: hover) and (pointer: fine) { .md:hover, .lc:hover, .ag:hover { background: var(--card-2); } button.card:hover { box-shadow: var(--shadow), 0 0 0 1px var(--base); } }
 </style>
