@@ -25,7 +25,7 @@
     const id = saveItem(kind, v);
     toast(item ? 'Cambios guardados' : 'Guardado');
     // After adding a doctor, offer to book right away.
-    if (!item && kind === 'doctores') toast('Doctor guardado', { label: 'Agendar cita', run: () => openSheet('citas', null, { preset: { doctor: id, lugar: v.direccion || '' } }) });
+    if (!item && kind === 'doctores') toast('Doctor guardado', { label: 'Agendar cita', run: () => openSheet('citas', null, { preset: { doctor: id } }) });
     closeSheet();
   }
   function del() {

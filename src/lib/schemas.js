@@ -21,6 +21,12 @@ export const ESPECIALIDADES = [
   'Alergología', 'Infectología', 'Geriatría', 'Pediatría', 'Cirugía general', 'Nutrición', 'Fisioterapia',
   'Odontología', 'Medicina del deporte'
 ];
+// A doctor's offices, one per line of "direccion".
+export const dirsOf = (d) => (d?.direccion || '').split('\n').map((x) => x.trim()).filter(Boolean);
+export const LUGARES_REMOTOS = ['Videollamada', 'Llamada'];
+export const lugaresDe = (doctorId) => [...dirsOf(db.doctores.find((d) => d.id === doctorId)), ...LUGARES_REMOTOS];
+export const primerLugar = (doctorId) => dirsOf(db.doctores.find((d) => d.id === doctorId))[0] || '';
+export const esDireccion = (l) => !!l && !LUGARES_REMOTOS.includes(l);
 export const celOf = (d) => d?.celular || d?.whatsapp || d?.telefono || '';
 export const telHref = (d) => `tel:${celOf(d).replace(/[^\d+]/g, '')}`;
 export const waHref = (d) => {
@@ -41,7 +47,7 @@ export const MEDICIONES = {
 };
 export const medLabel = (m) => (m.tipo === 'otro' && m.nombre ? m.nombre : MEDICIONES[m.tipo]?.label || m.tipo);
 
-const ESTADO_CITA = { pendiente: ['Por confirmar', 'warn'], confirmada: ['Confirmada', 'info'], realizada: ['Realizada', 'good'], cancelada: ['Cancelada', 'bad'] };
+const ESTADO_CITA = { pendiente: ['Confirmada', 'info'], confirmada: ['Confirmada', 'info'], realizada: ['Realizada', 'good'], cancelada: ['Cancelada', 'bad'] };
 const ESTADO_EST = { pendiente: ['Por hacer', 'warn'], agendado: ['Agendado', 'info'], realizado: ['Esperando resultados', ''], entregado: ['Resultados listos', 'good'] };
 const TIPO_DOC = { analisis: ['flask', 'Análisis'], receta: ['receta', 'Receta'], imagen: ['scan', 'Imagen'], informe: ['file-text', 'Informe'], factura: ['receipt', 'Factura'], otro: ['clip', 'Otro'] };
 
@@ -51,7 +57,7 @@ export function citaIcs(c) {
     id: c.id,
     title: `Cita: ${doc?.nombre || c.motivo || 'médico'}`,
     date: c.fecha, time: c.hora, minutes: 60,
-    location: c.lugar || doc?.direccion || '',
+    location: c.lugar || '',
     notes: join(c.motivo, c.preguntas && `Preguntas:\n${c.preguntas}`),
     alarms: [1440, 120]
   });
@@ -98,14 +104,16 @@ export const SCHEMAS = {
       { k: 'fecha', label: 'Fecha', type: 'date', req: true, half: 1 },
       { k: 'hora', label: 'Hora', type: 'time', half: 2 },
       { k: 'motivo', label: 'Motivo', type: 'text', ph: 'Revisión, seguimiento, resultados…' },
-      { k: 'lugar', label: 'Lugar', type: 'text', ph: 'Consultorio, hospital, videollamada' },
-      { k: 'estado', label: 'Estado', type: 'seg', opts: [['pendiente', 'Por confirmar'], ['confirmada', 'Confirmada'], ['realizada', 'Realizada'], ['cancelada', 'Cancelada']] },
+      { k: 'lugar', label: 'Lugar', type: 'pick', opts: (v) => lugaresDe(v.doctor), follows: 'doctor', followDefault: (v) => primerLugar(v.doctor), otherLabel: 'Otro lugar…', ph: 'Hospital, laboratorio…' },
       { k: 'preguntas', label: 'Preguntas para el doctor', type: 'textarea', ph: 'Lo que no quiero olvidar preguntar' },
       { k: 'notas', label: 'Indicaciones / lo que me dijo', type: 'textarea', ph: 'Diagnóstico, cambios de tratamiento, próximos pasos' },
       { k: 'costo', label: 'Costo', type: 'number', ph: '$', half: 1 },
       { k: 'pagado', label: 'Pagado', type: 'check', half: 2 }
     ],
-    defaults: () => ({ fecha: todayStr(), estado: 'pendiente' }),
+    defaults: () => ({ fecha: todayStr(), estado: 'confirmada' }),
+    load: (c) => ({ ...c, lugar: c.lugar ?? (c.id ? '' : primerLugar(c.doctor)) }),
+    // Citas are always confirmed; only "Ya fui" or "Cancelar" change that.
+    beforeSave: (v) => { if (!v.estado || v.estado === 'pendiente') v.estado = 'confirmada'; },
     filters: [
       { id: 'prox', label: 'Próximas', fn: (c) => CITA_ACTIVA(c) && c.fecha >= todayStr() },
       { id: 'pasadas', label: 'Pasadas', fn: (c) => !CITA_ACTIVA(c) || c.fecha < todayStr() },
@@ -122,15 +130,15 @@ export const SCHEMAS = {
         title: doctorName(c.doctor) || c.motivo || 'Cita',
         sub: join(time12(c.hora), doctorName(c.doctor) ? c.motivo : '', c.lugar),
         side: CITA_ACTIVA(c) && !late ? rel(c.fecha) : '',
-        badge: late ? ['¿Se realizó?', 'warn'] : c.estado !== 'pendiente' || c.fecha >= todayStr() ? [st, tone] : null,
+        badge: late ? ['¿Se realizó?', 'warn'] : !CITA_ACTIVA(c) ? [st, tone] : null,
         done: c.estado === 'cancelada'
       };
     },
     detail: (c) => [
       ['Fecha', join(dateLong(c.fecha), time12(c.hora))],
       ['Doctor', join(doctorName(c.doctor), doctorOf(c.doctor)?.especialidad)],
-      ['Motivo', c.motivo], ['Lugar', c.lugar || doctorOf(c.doctor)?.direccion],
-      ['Estado', ESTADO_CITA[c.estado]?.[0]],
+      ['Motivo', c.motivo], ['Lugar', c.lugar],
+      ['Estado', !CITA_ACTIVA(c) && ESTADO_CITA[c.estado]?.[0]],
       ['Preguntas', c.preguntas], ['Indicaciones', c.notas],
       ['Costo', c.costo ? `$${Number(c.costo).toLocaleString('es-MX')}${c.pagado ? ' · pagado' : ' · pendiente de pago'}` : '']
     ],
@@ -138,10 +146,13 @@ export const SCHEMAS = {
       const doc = doctorOf(c.doctor);
       return [
         CITA_ACTIVA(c) && { icon: 'calendar-add', label: 'A mi calendario', run: () => citaIcs(c) },
-        CITA_ACTIVA(c) && c.estado === 'pendiente' && { icon: 'check', label: 'Confirmada', run: () => patchItem('citas', c.id, { estado: 'confirmada' }) },
         CITA_ACTIVA(c) && { icon: 'check', label: 'Ya fui', run: () => { patchItem('citas', c.id, { estado: 'realizada' }); toast('Anota lo que te dijo el doctor en "Editar"'); } },
-        doc?.telefono && { icon: 'phone', label: 'Llamar', href: `tel:${doc.telefono.replace(/\s/g, '')}` },
-        !CITA_ACTIVA(c) && { icon: 'plus', label: 'Agendar seguimiento', run: () => openSheet('citas', null, { preset: { doctor: c.doctor, lugar: c.lugar } }) }
+        celOf(doc) && { icon: 'phone', label: 'Llamar', href: telHref(doc) },
+        celOf(doc) && c.lugar === 'Videollamada' && { icon: 'chat', label: 'WhatsApp', href: waHref(doc) },
+        esDireccion(c.lugar) && { icon: 'map', label: 'Cómo llegar', href: `https://maps.google.com/?q=${encodeURIComponent(c.lugar)}` },
+        CITA_ACTIVA(c) && { icon: 'x', label: 'Cancelar cita', run: () => { patchItem('citas', c.id, { estado: 'cancelada' }); toast('Cita cancelada', { label: 'Deshacer', run: () => patchItem('citas', c.id, { estado: 'confirmada' }) }); } },
+        c.estado === 'cancelada' && { icon: 'check', label: 'Reactivar', run: () => patchItem('citas', c.id, { estado: 'confirmada' }) },
+        !CITA_ACTIVA(c) && { icon: 'plus', label: 'Agendar seguimiento', run: () => openSheet('citas', null, { preset: { doctor: c.doctor } }) }
       ];
     }
   },
@@ -155,7 +166,7 @@ export const SCHEMAS = {
       { k: 'color', label: 'Color (para reconocer sus citas)', type: 'color' },
       { k: 'celular', label: 'Celular', type: 'tel', ph: '55 1234 5678', hint: 'Lo usamos para llamar y para WhatsApp.' },
       { k: 'email', label: 'Correo', type: 'email' },
-      { k: 'direccion', label: 'Dirección del consultorio', type: 'text' },
+      { k: 'direccion', label: 'Consultorios', type: 'textarea', ph: 'Una dirección por renglón', hint: 'Si atiende en varios lugares, escribe cada dirección en su propio renglón.' },
       { k: 'horario', label: 'Horario de atención', type: 'text', ph: 'L–V 9 a 14 h' },
       { k: 'asistente', label: 'Asistente / recepción', type: 'text' },
       { k: 'notas', label: 'Notas', type: 'textarea' }
@@ -181,14 +192,14 @@ export const SCHEMAS = {
     },
     detail: (d) => [
       ['Especialidad', d.especialidad], ['Calificación', d.rating && stars(d.rating)], ['Celular', celOf(d)], ['Correo', d.email],
-      ['Consultorio', d.direccion], ['Horario', d.horario], ['Asistente', d.asistente], ['Notas', d.notas]
+      [dirsOf(d).length > 1 ? 'Consultorios' : 'Consultorio', d.direccion], ['Horario', d.horario], ['Asistente', d.asistente], ['Notas', d.notas]
     ],
     actions: (d) => [
-      { icon: 'plus', label: 'Agendar cita', run: () => openSheet('citas', null, { preset: { doctor: d.id, lugar: d.direccion || '' } }) },
+      { icon: 'plus', label: 'Agendar cita', run: () => openSheet('citas', null, { preset: { doctor: d.id } }) },
       celOf(d) && { icon: 'phone', label: 'Llamar', href: telHref(d) },
       celOf(d) && { icon: 'chat', label: 'WhatsApp', href: waHref(d) },
       d.email && { icon: 'mail', label: 'Correo', href: `mailto:${d.email}` },
-      d.direccion && { icon: 'map', label: 'Cómo llegar', href: `https://maps.google.com/?q=${encodeURIComponent(d.direccion)}` },
+      ...dirsOf(d).map((a, i, all) => ({ icon: 'map', label: all.length > 1 ? `Cómo llegar ${i + 1}` : 'Cómo llegar', href: `https://maps.google.com/?q=${encodeURIComponent(a)}` })),
       { icon: 'flask', label: 'Pedir estudio', run: () => openSheet('estudios', null, { preset: { doctor: d.id } }) }
     ]
   },

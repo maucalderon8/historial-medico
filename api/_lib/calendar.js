@@ -75,7 +75,6 @@ export async function buildFeed() {
   const by = (k) => rows.filter((r) => r.kind === k);
   const docs = new Map(by('doctores').map((r) => [r.id, r.data]));
   const stampOf = (r) => new Date(r.updated_at).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  const EST_CITA = { pendiente: 'Por confirmar', confirmada: 'Confirmada', realizada: 'Realizada' };
   const ev = [];
 
   for (const r of by('citas')) {
@@ -85,8 +84,8 @@ export async function buildFeed() {
     ev.push(...event({
       uid: `cita-${r.id}`, stamp: stampOf(r), date: c.fecha, time: c.hora, minutes: 60,
       title: `Cita: ${d?.nombre || c.motivo || 'médico'}`,
-      location: c.lugar || d?.direccion,
-      notes: [join(d?.especialidad, c.motivo), EST_CITA[c.estado] && `Estado: ${EST_CITA[c.estado]}`, c.preguntas && `Preguntas:\n${c.preguntas}`].filter(Boolean).join('\n')
+      location: c.lugar,
+      notes: [join(d?.especialidad, c.motivo), c.estado === 'realizada' && 'Ya realizada', c.preguntas && `Preguntas:\n${c.preguntas}`].filter(Boolean).join('\n')
     }));
   }
   for (const r of by('estudios')) {

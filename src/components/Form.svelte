@@ -11,6 +11,20 @@
   let busy = $state(false);
   // 'pick' fields whose user chose "Otra…" and types their own value.
   let other = $state({});
+  // Options may depend on other values of the form (e.g. a cita's places come from its doctor).
+  const optsOf = (f) => (typeof f.opts === 'function' ? f.opts(v) : f.opts);
+  // A field with "follows" resets to its first option when the field it follows changes.
+  const followers = fields.filter((f) => f.follows);
+  const seen = Object.fromEntries(followers.map((f) => [f.k, v[f.follows]]));
+  $effect(() => {
+    for (const f of followers) {
+      const src = v[f.follows];
+      if (src === seen[f.k]) continue;
+      seen[f.k] = src;
+      other[f.k] = false;
+      v[f.k] = f.followDefault ? f.followDefault(v) : optsOf(f)[0] || '';
+    }
+  });
   function pick(k, val) {
     other[k] = val === '__otra';
     v[k] = val === '__otra' ? '' : val;
@@ -63,11 +77,12 @@
                 {#each f.opts as [k, l]}<option value={k}>{l}</option>{/each}
               </select>
             {:else if f.type === 'pick'}
-              {@const custom = v[f.k] && !f.opts.includes(v[f.k])}
+              {@const opts = optsOf(f)}
+              {@const custom = v[f.k] && !opts.includes(v[f.k])}
               <select class="input" value={other[f.k] || custom ? '__otra' : v[f.k] || ''} onchange={(e) => pick(f.k, e.currentTarget.value)}>
                 <option value="">— Elegir —</option>
-                {#each f.opts as o}<option value={o}>{o}</option>{/each}
-                <option value="__otra">Otra…</option>
+                {#each opts as o}<option value={o}>{o}</option>{/each}
+                <option value="__otra">{f.otherLabel || 'Otra…'}</option>
               </select>
               {#if other[f.k] || custom}
                 <input class="input other" bind:value={v[f.k]} placeholder={f.ph} />

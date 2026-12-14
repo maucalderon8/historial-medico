@@ -35,7 +35,7 @@
           {#if nextDoc?.especialidad || (nextDoc && next.motivo)}<span class="sub">{[nextDoc?.especialidad, nextDoc && next.motivo].filter(Boolean).join(' · ')}</span>{/if}
           <span class="when">
             <span><Icon name="calendar" size={17} />{dayLabel(next.fecha)}{next.hora ? `, ${time12(next.hora)}` : ''}</span>
-            {#if next.lugar || nextDoc?.direccion}<span><Icon name="map" size={17} />{next.lugar || nextDoc.direccion}</span>{/if}
+            {#if next.lugar}<span><Icon name={next.lugar === 'Videollamada' ? 'chat' : next.lugar === 'Llamada' ? 'phone' : 'map'} size={17} />{next.lugar}</span>{/if}
           </span>
           {#if next.preguntas}<span class="qs"><Icon name="chat" size={15} />{next.preguntas.split('\n').filter(Boolean).length} pregunta(s) para el doctor</span>{/if}
         </button>
