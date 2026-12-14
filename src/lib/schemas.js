@@ -208,7 +208,7 @@ export const SCHEMAS = {
       celOf(d) && { icon: 'chat', label: 'WhatsApp', href: waHref(d) },
       d.email && { icon: 'mail', label: 'Correo', href: `mailto:${d.email}` },
       ...dirsOf(d).map((a, i, all) => ({ icon: 'map', label: all.length > 1 ? `Cómo llegar ${i + 1}` : 'Cómo llegar', href: `https://maps.google.com/?q=${encodeURIComponent(a)}` })),
-      { icon: 'flask', label: 'Pedir estudio', run: () => openSheet('estudios', null, { preset: { doctor: d.id } }) }
+      { icon: 'flask', label: 'Agregar estudio', run: () => openSheet('estudios', null, { preset: { doctor: d.id } }) }
     ]
   },
 
