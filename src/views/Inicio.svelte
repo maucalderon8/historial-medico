@@ -1,7 +1,7 @@
 <script>
   import { db, ui, openSheet, setTab, doctorOf, patchItem } from '../lib/db.svelte.js';
   import { CITA_ACTIVA, tintOf, completeReminder, celOf, telHref, waHref, SCHEMAS } from '../lib/schemas.js';
-  import { dayLabel, rel, time12 } from '../lib/format.js';
+  import { dayLabel, dateMed, rel, time12 } from '../lib/format.js';
   import Icon from '../components/Icon.svelte';
   import Mediciones from './Mediciones.svelte';
   import GlobalSearch from '../components/GlobalSearch.svelte';
@@ -12,7 +12,7 @@
   const citas = $derived(db.citas.filter((c) => CITA_ACTIVA(c) && c.fecha >= t).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || ''))));
   const next = $derived(citas[0]);
   const nextDoc = $derived(next && doctorOf(next.doctor));
-  const cap = (x) => (x ? x[0].toUpperCase() + x.slice(1) : '');
+  const isToday = $derived(next?.fecha === t);
 
   // Pendientes: to-dos with or without a date. Overdue and dated first.
   const P = SCHEMAS.recordatorios;
@@ -30,11 +30,15 @@
     {#if next}
       <div class="card citas-box" style:--t={tintOf(next.doctor)}>
         <button class="next" onclick={() => openSheet('detail', next, { kind: 'citas' })}>
-          <span class="eyebrow"><b>{cap(rel(next.fecha))}</b></span>
+          {#if isToday}
+            <span class="tag today"><i class="dot"></i>Hoy{next.hora ? ` · ${time12(next.hora)}` : ''}</span>
+          {:else}
+            <span class="tag">Próxima · {rel(next.fecha)}</span>
+          {/if}
           <span class="who">{nextDoc?.nombre || next.motivo || 'Cita'}</span>
           {#if nextDoc?.especialidad || (nextDoc && next.motivo)}<span class="sub">{[nextDoc?.especialidad, nextDoc && next.motivo].filter(Boolean).join(' · ')}</span>{/if}
           <span class="when">
-            <span><Icon name="calendar" size={17} />{dayLabel(next.fecha)}{next.hora ? `, ${time12(next.hora)}` : ''}</span>
+            <span><Icon name="calendar" size={17} />{isToday ? dateMed(next.fecha) : dayLabel(next.fecha)}{next.hora ? `, ${time12(next.hora)}` : ''}</span>
             {#if next.lugar}<span><Icon name={next.lugar === 'Videollamada' ? 'chat' : next.lugar === 'Llamada' ? 'phone' : 'map'} size={17} />{next.lugar}</span>{/if}
           </span>
           {#if next.preguntas}<span class="qs"><Icon name="chat" size={15} />{next.preguntas.split('\n').filter(Boolean).length} pregunta(s) para el doctor</span>{/if}
@@ -47,6 +51,7 @@
         {:else}<span class="gap"></span>{/if}
         {#if citas.length > 1}
           <div class="later">
+            <span class="later-h">Después</span>
             {#each citas.slice(1, 4) as c (c.id)}
               {@const d = doctorOf(c.doctor)}
               <button class="lc" style:--t={tintOf(c.doctor)} onclick={() => openSheet('detail', c, { kind: 'citas' })}>
@@ -111,7 +116,13 @@
   .citas-box { padding: 0; overflow: hidden; position: relative; background: linear-gradient(150deg, color-mix(in srgb, var(--t) 14%, var(--card)), var(--card) 60%); }
   .citas-box::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--t); }
   .next { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: 20px 20px 4px 24px; text-align: left; }
-  .next .eyebrow b { color: color-mix(in srgb, var(--t) 80%, var(--ink)); font-weight: 700; }
+  .tag { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 99px; font-size: 12.5px; font-weight: 700; letter-spacing: .02em; background: color-mix(in srgb, var(--t) 16%, var(--card)); color: color-mix(in srgb, var(--t) 75%, var(--ink)); }
+  .tag.today { background: var(--t); color: #fff; text-transform: uppercase; letter-spacing: .06em; }
+  .tag .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .tag .dot { animation: none; } }
+  .later-h { display: block; padding: 10px 24px 0; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .later-h + .lc { padding-top: 8px; }
   .who { font-size: 24px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; margin-top: 2px; }
   .when { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; font-size: 14.5px; font-weight: 600; }
   .when span { display: flex; align-items: flex-start; gap: 8px; }
