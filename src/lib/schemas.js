@@ -331,7 +331,7 @@ export const SCHEMAS = {
     title: (a) => a.titulo,
     row: (a) =>
       a._kind === 'estudios' ? { icon: 'flask', tint: tintOf(a.doctor), title: a.nombre, sub: join('Resultado de estudio', dateShort(a.fecha), doctorName(a.doctor)), clip: true }
-      : a._kind === 'medicamentos' ? { icon: 'receta', tint: tintOf(a.doctor), title: `Receta: ${(a._meds || [a.nombre]).join(', ')}`, sub: join('Medicina', dateShort(a.inicio), doctorName(a.doctor)), clip: true }
+      : a._kind === 'medicamentos' ? { icon: 'receta', tint: tintOf(a.doctor), title: (a._meds || [a.nombre]).join(', '), sub: join('Receta médica', dateShort(a.inicio), doctorName(a.doctor)), clip: true }
       : {
           icon: TIPO_DOC[a.tipo]?.[0] || 'clip', tint: tintOf(a.doctor),
           title: a.titulo,
