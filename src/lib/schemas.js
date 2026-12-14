@@ -159,7 +159,6 @@ export const SCHEMAS = {
     actions: (c) => {
       const doc = doctorOf(c.doctor);
       return [
-        CITA_ACTIVA(c) && { icon: 'calendar-add', label: 'A mi calendario', run: () => citaIcs(c) },
         CITA_ACTIVA(c) && { icon: 'check', label: 'Ya fui', run: () => { patchItem('citas', c.id, { estado: 'realizada' }); toast('Anota lo que te dijo el doctor en "Editar"'); } },
         celOf(doc) && { icon: 'phone', label: 'Llamar', href: telHref(doc) },
         celOf(doc) && c.lugar === 'Videollamada' && { icon: 'chat', label: 'WhatsApp', href: waHref(doc) },
