@@ -3,6 +3,7 @@
   import { PERFIL_FIELDS } from '../lib/schemas.js';
   import { dateLong, age } from '../lib/format.js';
   import Icon from '../components/Icon.svelte';
+  import Mediciones from './Mediciones.svelte';
 
   const p = $derived(db.perfil);
   const filled = $derived(PERFIL_FIELDS.filter((f) => p[f.k]));
@@ -53,6 +54,9 @@
       </div>
     {/if}
 
+    <h2 class="section-title">Peso <button class="more" onclick={() => openSheet('mediciones')}>+ Registrar</button></h2>
+    <Mediciones />
+
     <button class="card resumen" onclick={() => openSheet('resumen')}>
       <Icon name="print" size={22} />
       <span><b>Resumen para el doctor</b><small>Tu ficha, medicamentos y peso en una hoja para imprimir o mandar en PDF.</small></span>
@@ -81,6 +85,7 @@
   dt { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
   dd { margin: 3px 0 0; white-space: pre-wrap; }
   .hint p { margin: 0 0 14px; color: var(--ink-2); }
+  .more { font-size: 14px; font-weight: 700; color: var(--accent); text-transform: none; letter-spacing: 0; }
   .resumen { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; }
   .resumen span { flex: 1; display: flex; flex-direction: column; }
   .resumen small { color: var(--muted); font-size: 13px; }

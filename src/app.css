@@ -196,6 +196,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 4px; }
 /* ── Desktop layout helpers ───────────────────────────── */
 .split-layout { display: block; }
 .dash-grid { display: block; }
+.dash-grid > .col + .col > .card:first-child { margin-top: 14px; }
 
 @media (min-width: 1000px) {
   body { font-size: 15px; }
@@ -205,7 +206,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 4px; }
   .split-layout > .col > section:first-child { margin-top: 0; }
   .split-layout > .col > .section-title:first-child { margin-top: 0; }
   .dash-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; align-items: start; }
-  .dash-grid > .col > :first-child { margin-top: 0; }
+  .dash-grid > .col > :first-child, .dash-grid > .col + .col > .card:first-child { margin-top: 0; }
   .dash-grid > .col > .section-title:first-child { margin-top: 4px; }
   .hero { font-size: 44px; }
   .empty { padding: 72px 24px; }

@@ -3,7 +3,6 @@
   import { CITA_ACTIVA, tintOf, completeReminder, SCHEMAS } from '../lib/schemas.js';
   import { rel, time12 } from '../lib/format.js';
   import Icon from '../components/Icon.svelte';
-  import Mediciones from './Mediciones.svelte';
   import GlobalSearch from '../components/GlobalSearch.svelte';
 
   let q = $state('');
@@ -52,6 +51,9 @@
       </button>
     {/if}
 
+  </div>
+
+  <div class="col">
     <h2 class="section-title"><span>Pendientes <small>{pend.length || ''}</small></span><button class="more" onclick={() => openSheet('recordatorios')}>+ Agregar</button></h2>
     <div class="list-card todo">
       {#each pend as r (r.id)}
@@ -81,10 +83,6 @@
     </div>
   </div>
 
-  <div class="col">
-    <h2 class="section-title">Peso <button class="more" onclick={() => openSheet('mediciones')}>+ Registrar</button></h2>
-    <Mediciones />
-  </div>
 </div>
 {/if}
 
@@ -92,7 +90,7 @@
   .search-wrap { margin: 4px 0 8px; }
   @media (min-width: 1000px) { .search-wrap { max-width: 640px; } }
   .more { font-size: 14px; font-weight: 700; color: var(--accent); text-transform: none; letter-spacing: 0; }
-  .dash-grid > .col > .section-title:first-child { margin-top: 6px; }
+  .dash-grid > .col:first-child > .section-title:first-child { margin-top: 6px; }
 
   .citas-box { padding: 4px 0; overflow: hidden; }
   .grp { display: flex; align-items: center; gap: 7px; padding: 10px 18px 2px; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
