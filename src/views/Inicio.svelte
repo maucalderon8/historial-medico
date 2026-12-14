@@ -1,7 +1,7 @@
 <script>
   import { db, ui, openSheet, setTab, doctorOf, patchItem } from '../lib/db.svelte.js';
-  import { agenda, CITA_ACTIVA, EST_PEND, tintOf, completeReminder, citaIcs, celOf, telHref, waHref, SCHEMAS } from '../lib/schemas.js';
-  import { todayStr, dateLong, dayLabel, daysTo, rel, time12, dateShort } from '../lib/format.js';
+  import { CITA_ACTIVA, tintOf, completeReminder, citaIcs, celOf, telHref, waHref, SCHEMAS } from '../lib/schemas.js';
+  import { dayLabel, rel, time12 } from '../lib/format.js';
   import Icon from '../components/Icon.svelte';
   import Mediciones from './Mediciones.svelte';
 
@@ -9,85 +9,52 @@
   const citas = $derived(db.citas.filter((c) => CITA_ACTIVA(c) && c.fecha >= t).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || ''))));
   const next = $derived(citas[0]);
   const nextDoc = $derived(next && doctorOf(next.doctor));
-  const estudios = $derived(db.estudios.filter(EST_PEND).sort((a, b) => (a.limite || a.fecha || '9999').localeCompare(b.limite || b.fecha || '9999')));
-  const vencidos = $derived(estudios.filter((e) => e.estado === 'pendiente' && e.limite && daysTo(e.limite) < 0).length);
-  const meds = $derived(db.medicamentos.filter((m) => m.activo && !(m.fin && m.fin < t)));
-  const resurtir = $derived(meds.filter((m) => m.resurtir && daysTo(m.resurtir) <= 5));
-  const pasadas = $derived(db.citas.filter((c) => CITA_ACTIVA(c) && c.fecha < t));
-  const items = $derived(agenda(14).filter((a) => !(a.kind === 'citas' && a.it.id === next?.id)));
-  const days = $derived.by(() => {
-    const g = [];
-    for (const a of items) {
-      const last = g[g.length - 1];
-      if (last?.date === a.date) last.items.push(a);
-      else g.push({ date: a.date, items: [a] });
-    }
-    return g;
-  });
-
-  const hour = new Date().getHours();
-  const hello = hour < 12 ? 'Buenos días' : hour < 19 ? 'Buenas tardes' : 'Buenas noches';
-  const first = $derived(db.perfil.nombre?.split(' ')[0]);
-  const empty = $derived(!db.doctores.length && !db.citas.length && !db.estudios.length);
+  const cap = (x) => (x ? x[0].toUpperCase() + x.slice(1) : '');
 
   // Pendientes: to-dos with or without a date. Overdue and dated first.
   const P = SCHEMAS.recordatorios;
   const pend = $derived(db.recordatorios.filter((r) => !r.hecho).sort(P.sort));
   const hechos = $derived(db.recordatorios.filter((r) => r.hecho).sort((a, b) => (b.updated || '').localeCompare(a.updated || '')));
   let verHechos = $state(false);
-  const openAgenda = (a) => openSheet('detail', a.it, { kind: a.kind });
 </script>
-
-<p class="hello">{hello}{first ? `, ${first}` : ''} <span>{dateLong(t)}</span></p>
-
-{#if empty}
-  <div class="card welcome">
-    <p class="big"><Icon name="doctores" size={26} /></p>
-    <h2>Bienvenido a tu historial médico</h2>
-    <p class="sub">Tres pasos para empezar:</p>
-    <ol>
-      <li><button onclick={() => openSheet('perfil')}>Llena tu perfil</button> — alergias, tipo de sangre, contacto de emergencia.</li>
-      <li><button onclick={() => openSheet('doctores')}>Agrega a tus doctores</button> — cada uno con su color.</li>
-      <li><button onclick={() => openSheet('citas')}>Registra tus citas</button> y los estudios que te pidieron.</li>
-    </ol>
-  </div>
-{/if}
 
 <div class="dash-grid">
   <div class="col">
+    <h2 class="section-title"><span>Próximas citas <small>{citas.length || ''}</small></span><button class="more" onclick={() => openSheet('citas')}>+ Agregar</button></h2>
     {#if next}
-      <button class="card next" style:--t={tintOf(next.doctor)} onclick={() => openSheet('detail', next, { kind: 'citas' })}>
-        <span class="eyebrow">Próxima cita · <b>{rel(next.fecha)}</b></span>
-        <span class="who">{nextDoc?.nombre || next.motivo || 'Cita'}</span>
-        <span class="sub">{[nextDoc?.especialidad, nextDoc && next.motivo].filter(Boolean).join(' · ')}</span>
-        <span class="when">
-          <span><Icon name="calendar" size={17} />{dayLabel(next.fecha)}{next.hora ? `, ${time12(next.hora)}` : ''}</span>
-          {#if next.lugar || nextDoc?.direccion}<span><Icon name="map" size={17} />{next.lugar || nextDoc.direccion}</span>{/if}
-        </span>
-        {#if next.preguntas}<span class="qs"><Icon name="chat" size={15} />{next.preguntas.split('\n').filter(Boolean).length} pregunta(s) para el doctor</span>{/if}
-      </button>
-      <div class="actions under">
-        <button class="pill" onclick={() => citaIcs(next)}><Icon name="calendar-add" size={17} />Calendario</button>
-        {#if celOf(nextDoc)}<a class="pill" href={telHref(nextDoc)}><Icon name="phone" size={17} />Llamar</a><a class="pill" href={waHref(nextDoc)} target="_blank" rel="noopener"><Icon name="chat" size={17} />WhatsApp</a>{/if}
+      <div class="card citas-box" style:--t={tintOf(next.doctor)}>
+        <button class="next" onclick={() => openSheet('detail', next, { kind: 'citas' })}>
+          <span class="eyebrow"><b>{cap(rel(next.fecha))}</b></span>
+          <span class="who">{nextDoc?.nombre || next.motivo || 'Cita'}</span>
+          {#if nextDoc?.especialidad || (nextDoc && next.motivo)}<span class="sub">{[nextDoc?.especialidad, nextDoc && next.motivo].filter(Boolean).join(' · ')}</span>{/if}
+          <span class="when">
+            <span><Icon name="calendar" size={17} />{dayLabel(next.fecha)}{next.hora ? `, ${time12(next.hora)}` : ''}</span>
+            {#if next.lugar || nextDoc?.direccion}<span><Icon name="map" size={17} />{next.lugar || nextDoc.direccion}</span>{/if}
+          </span>
+          {#if next.preguntas}<span class="qs"><Icon name="chat" size={15} />{next.preguntas.split('\n').filter(Boolean).length} pregunta(s) para el doctor</span>{/if}
+        </button>
+        <div class="under">
+          <button class="pill" onclick={() => citaIcs(next)}><Icon name="calendar-add" size={17} />Calendario</button>
+          {#if celOf(nextDoc)}<a class="pill" href={telHref(nextDoc)}><Icon name="phone" size={17} />Llamar</a><a class="pill" href={waHref(nextDoc)} target="_blank" rel="noopener"><Icon name="chat" size={17} />WhatsApp</a>{/if}
+        </div>
+        {#if citas.length > 1}
+          <div class="later">
+            {#each citas.slice(1, 4) as c (c.id)}
+              {@const d = doctorOf(c.doctor)}
+              <button class="lc" style:--t={tintOf(c.doctor)} onclick={() => openSheet('detail', c, { kind: 'citas' })}>
+                <span class="cal"><small>{new Date(c.fecha + 'T00:00').toLocaleDateString('es-MX', { month: 'short' }).replace('.', '')}</small><b>{+c.fecha.slice(8)}</b></span>
+                <span class="mt"><b>{d?.nombre || c.motivo || 'Cita'}</b><small>{[time12(c.hora), d?.especialidad, d && c.motivo].filter(Boolean).join(' · ')}</small></span>
+                <span class="rel">{rel(c.fecha)}</span>
+              </button>
+            {/each}
+            {#if citas.length > 4}<button class="all" onclick={() => setTab('citas')}>Ver las {citas.length} citas</button>{/if}
+          </div>
+        {/if}
       </div>
-    {:else if !empty}
-      <button class="card next none" onclick={() => openSheet('citas')}>
-        <span class="eyebrow">Próxima cita</span>
-        <span class="who">Sin citas agendadas</span>
-        <span class="sub">Toca para agregar una</span>
-      </button>
-    {/if}
-
-    <div class="stats">
-      <button class="card stat" onclick={() => setTab('citas')}><b class="num">{citas.length}</b><span>citas próximas</span></button>
-      <button class="card stat" class:alert={vencidos} onclick={() => setTab('estudios')}><b class="num">{estudios.length}</b><span>{vencidos ? `estudios · ${vencidos} vencido${vencidos > 1 ? 's' : ''}` : 'estudios pendientes'}</span></button>
-      <button class="card stat" class:alert={resurtir.length} onclick={() => setTab('medicamentos')}><b class="num">{meds.length}</b><span>{resurtir.length ? `medicinas · ${resurtir.length} por resurtir` : 'medicinas activas'}</span></button>
-    </div>
-
-    {#if pasadas.length}
-      <button class="card nudge" onclick={() => setTab('citas')}>
-        <Icon name="alert" size={20} />
-        <span><b>{pasadas.length} cita{pasadas.length > 1 ? 's' : ''} pasada{pasadas.length > 1 ? 's' : ''} sin marcar.</b> ¿Fuiste? Anota lo que te dijo el doctor.</span>
+    {:else}
+      <button class="card quiet-box" onclick={() => openSheet('citas')}>
+        <span class="qi"><Icon name="citas" size={22} /></span>
+        <span><b>Sin citas agendadas</b><small>Toca para agregar una</small></span>
       </button>
     {/if}
 
@@ -118,134 +85,59 @@
         {/if}
       {/if}
     </div>
-
-    <h2 class="section-title">Próximos 14 días <small>{items.length ? '' : 'nada agendado'}</small></h2>
-    {#if days.length}
-      <div class="list-card agenda">
-        {#each days as d (d.date)}
-          <div class="day">
-            <span class="dl">{dayLabel(d.date)}</span>
-            {#each d.items as a (a.kind + a.it.id)}
-              <div class="ag" style:--t={a.tint}>
-                <span class="dot"><Icon name={a.icon} size={17} /></span>
-                <button class="txt" onclick={() => openAgenda(a)}>
-                  <b>{a.title}</b>
-                  <small>{[time12(a.time), a.sub].filter(Boolean).join(' · ')}</small>
-                </button>
-                {#if a.late}<span class="badge bad">atrasado</span>{/if}
-              </div>
-            {/each}
-          </div>
-        {/each}
-      </div>
-    {:else}
-      <div class="card quiet">Sin citas ni estudios en las próximas dos semanas.</div>
-    {/if}
   </div>
 
   <div class="col">
-    {#if estudios.length}
-      <h2 class="section-title">Estudios por hacer <button class="more" onclick={() => setTab('estudios')}>Ver todos</button></h2>
-      <div class="list-card">
-        {#each estudios.slice(0, 4) as e (e.id)}
-          <button class="mini" onclick={() => openSheet('detail', e, { kind: 'estudios' })} style:--t={tintOf(e.doctor)}>
-            <span class="bar"></span>
-            <span class="mt"><b>{e.nombre}</b><small>{[doctorOf(e.doctor)?.nombre, e.estado === 'agendado' && e.fecha ? `agendado ${dateShort(e.fecha)}` : e.limite ? `antes del ${dateShort(e.limite)}` : '', e.preparacion && `Prep.: ${e.preparacion}`].filter(Boolean).join(' · ')}</small></span>
-            {#if e.estado === 'pendiente' && e.limite && daysTo(e.limite) < 0}<span class="badge bad">Vencido</span>
-            {:else if e.estado === 'agendado'}<span class="badge info">Agendado</span>{/if}
-          </button>
-        {/each}
-      </div>
-    {/if}
-
-    <h2 class="section-title">Mediciones <button class="more" onclick={() => openSheet('mediciones')}>+ Agregar</button></h2>
+    <h2 class="section-title">Peso <button class="more" onclick={() => openSheet('mediciones')}>+ Registrar</button></h2>
     <Mediciones />
-
-    {#if meds.length}
-      <h2 class="section-title">Tomando actualmente <button class="more" onclick={() => setTab('medicamentos')}>Ver</button></h2>
-      <div class="list-card">
-        {#each meds as m (m.id)}
-          <button class="mini" onclick={() => openSheet('detail', m, { kind: 'medicamentos' })} style:--t={tintOf(m.doctor)}>
-            <span class="pi"><Icon name="medicamentos" size={18} /></span>
-            <span class="mt"><b>{m.nombre}</b><small>{[m.dosis, m.frecuencia, m.horario].filter(Boolean).join(' · ')}</small></span>
-            {#if resurtir.includes(m)}<span class="badge warn">Resurtir {rel(m.resurtir)}</span>{/if}
-          </button>
-        {/each}
-      </div>
-    {/if}
-
-    <h2 class="section-title">Registro rápido</h2>
-    <div class="quick">
-      {#each [['citas', 'citas', 'Cita', 'var(--c0)'], ['mediciones', 'mediciones', 'Medición', 'var(--c2)'], ['archivos', 'archivos', 'Documento', 'var(--c3)'], ['recordatorios', 'check', 'Pendiente', 'var(--c6)']] as [k, ic, l, c]}
-        <button class="card q" style:--t={c} onclick={() => openSheet(k)}><span><Icon name={ic} size={21} /></span>{l}</button>
-      {/each}
-    </div>
   </div>
 </div>
 
 <style>
-  .hello { font-size: 16px; font-weight: 700; color: var(--ink); margin: 2px 4px 14px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
-  .hello span { font-weight: 500; font-size: 13.5px; color: var(--muted); }
-  button.card { display: block; width: 100%; text-align: left; transition: transform .12s var(--ease); }
-  button.card:active { transform: scale(.985); }
-
-  .welcome { margin-bottom: 14px; }
-  .welcome .big { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); }
-  .welcome h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin: 6px 0 4px; }
-  .welcome ol { margin: 10px 0 0; padding-left: 20px; line-height: 1.6; color: var(--ink-2); }
-  .welcome ol button { font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-
-  .next { text-align: left; align-items: flex-start; position: relative; overflow: hidden; display: flex !important; flex-direction: column; gap: 4px; padding: 20px 20px 18px; background: linear-gradient(135deg, color-mix(in srgb, var(--t) 18%, var(--card)), var(--card) 70%); }
-  .next::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--t); }
-  .next .eyebrow b { color: var(--t); font-weight: 700; }
-  .next.none::before { background: var(--base); }
-  .who { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; margin-top: 2px; }
-  .when { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 14.5px; font-weight: 600; }
-  .when span { display: flex; align-items: center; gap: 8px; }
-  .when :global(svg) { color: var(--t); flex: none; }
-  .qs { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--ink-2); }
-  .under { margin: 10px 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-  .under .pill { justify-content: center; gap: 6px; padding: 0 6px; min-width: 0; font-size: 14px; white-space: nowrap; }
-  .under .pill :global(svg) { flex: none; }
-
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
-  .stat { padding: 14px 14px 13px; margin: 0 !important; display: flex !important; flex-direction: column; justify-content: flex-start; }
-  .stat b { display: block; font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
-  .stat span { font-size: 12px; color: var(--muted); font-weight: 500; line-height: 1.25; display: block; margin-top: 2px; }
-  .stat.alert b { color: var(--bad-ink); }
-
-  .nudge { display: flex !important; gap: 12px; align-items: center; margin-top: 14px; padding: 14px 16px; background: color-mix(in srgb, var(--warn) 14%, var(--card)); font-size: 14px; }
-  .nudge :global(svg) { color: color-mix(in srgb, var(--warn) 60%, var(--ink)); flex: none; }
-
   .more { font-size: 14px; font-weight: 700; color: var(--accent); text-transform: none; letter-spacing: 0; }
-  .agenda .day { padding: 10px 0 6px; }
-  .dl { display: block; padding: 0 16px 4px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
-  .ag { display: flex; align-items: center; gap: 12px; padding: 7px 16px; }
-  .dot { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: color-mix(in srgb, var(--t) 85%, var(--ink)); background: color-mix(in srgb, var(--t) 14%, var(--card)); flex: none; }
-  .chk { width: 26px; height: 26px; margin: 0 4px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--base); flex: none; transition: background .15s; }
-  .chk:active { background: var(--good); }
-  .chk.on { background: var(--good); box-shadow: none; color: #fff; display: grid; place-items: center; }
-  .todo { padding: 6px 0; }
-  .todo .ag { padding: 9px 16px; }
-  .ag.none { width: 100%; color: var(--muted); font-size: 14px; text-align: left; }
-  .ag.done b { text-decoration: line-through; color: var(--muted); font-weight: 500; }
-  .all { width: 100%; padding: 10px 16px 6px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-align: left; border-top: 1px solid var(--ring); margin-top: 4px; }
-  .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
-  .txt b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .txt small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .quiet { color: var(--muted); font-size: 14px; text-align: center; }
+  .dash-grid > .col > .section-title:first-child { margin-top: 6px; }
 
-  .mini { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; text-align: left; }
-  .mini:active { background: var(--card-2); }
-  .bar { width: 4px; align-self: stretch; border-radius: 4px; background: var(--t); flex: none; }
-  .pi { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex: none; color: color-mix(in srgb, var(--t) 85%, var(--ink)); background: color-mix(in srgb, var(--t) 14%, var(--card)); }
+  .citas-box { padding: 0; overflow: hidden; position: relative; background: linear-gradient(150deg, color-mix(in srgb, var(--t) 14%, var(--card)), var(--card) 60%); }
+  .citas-box::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--t); }
+  .next { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: 20px 20px 4px 24px; text-align: left; }
+  .next .eyebrow b { color: color-mix(in srgb, var(--t) 80%, var(--ink)); font-weight: 700; }
+  .who { font-size: 24px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; margin-top: 2px; }
+  .when { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; font-size: 14.5px; font-weight: 600; }
+  .when span { display: flex; align-items: flex-start; gap: 8px; }
+  .when :global(svg) { color: var(--t); flex: none; margin-top: 1px; }
+  .qs { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+  .under { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 14px 20px 18px 24px; }
+  .under .pill { justify-content: center; gap: 6px; padding: 0 6px; min-width: 0; font-size: 14px; white-space: nowrap; background: var(--card); }
+  .under .pill :global(svg) { flex: none; }
+  .later { border-top: 1px solid var(--line); background: var(--card); }
+  .lc { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 18px 12px 24px; text-align: left; }
+  .lc + .lc { border-top: 1px solid var(--line); }
+  .cal { width: 40px; height: 44px; border-radius: 12px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; background: color-mix(in srgb, var(--t) 14%, var(--card)); }
+  .cal small { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: color-mix(in srgb, var(--t) 80%, var(--ink)); }
+  .cal b { font-size: 18px; font-weight: 700; margin-top: 2px; }
   .mt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .mt b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mt small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rel { font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; flex: none; }
 
+  .quiet-box { display: flex !important; align-items: center; gap: 14px; width: 100%; text-align: left; }
+  .quiet-box b { display: block; font-size: 15px; }
+  .quiet-box small { font-size: 13px; color: var(--muted); }
+  .qi { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; color: var(--accent); background: var(--accent-soft); }
 
-  .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-  .q { display: flex !important; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px; margin: 0 !important; font-size: 12.5px; font-weight: 600; text-align: center !important; }
-  .q span { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; color: color-mix(in srgb, var(--t) 80%, var(--ink)); background: color-mix(in srgb, var(--t) 15%, var(--card)); margin-bottom: 4px; }
-  @media (hover: hover) and (pointer: fine) { button.card:hover { box-shadow: var(--shadow), 0 0 0 1px var(--base); } .mini:hover { background: var(--card-2); } }
+  .todo { padding: 4px 0; }
+  .ag { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+  .ag.none { width: 100%; color: var(--muted); font-size: 14px; text-align: left; }
+  .ag.done b { text-decoration: line-through; color: var(--muted); font-weight: 500; }
+  .chk { width: 26px; height: 26px; margin: 0 2px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--base); flex: none; transition: background .15s; }
+  .chk:active { background: var(--good); }
+  .chk.on { background: var(--good); box-shadow: none; color: #fff; display: grid; place-items: center; }
+  .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+  .txt b { font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .txt small { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+  .all { width: 100%; padding: 11px 16px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-align: left; border-top: 1px solid var(--line); }
+  .later .all { padding-left: 24px; }
+  button.card { transition: transform .12s var(--ease); }
+  button.card:active, .next:active, .lc:active { transform: scale(.99); }
+  @media (hover: hover) and (pointer: fine) { .lc:hover, .ag:hover { background: var(--card-2); } button.card:hover { box-shadow: var(--shadow), 0 0 0 1px var(--base); } }
 </style>

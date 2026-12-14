@@ -363,24 +363,22 @@ export const SCHEMAS = {
   },
 
   mediciones: {
-    label: 'Mediciones', one: 'medición', new: 'Nueva medición', icon: 'mediciones',
+    label: 'Peso', one: 'registro de peso', new: 'Registrar peso', icon: 'scale',
     fields: [
-      { k: 'tipo', label: 'Tipo', type: 'select', opts: Object.entries(MEDICIONES).map(([k, v]) => [k, `${v.label}${v.unit ? ` (${v.unit})` : ''}`]) },
-      { k: 'valor', label: 'Valor', type: 'text', req: true, ph: 'Ej. 72.5 o 120/80', half: 1, numeric: true },
-      { k: 'nombre', label: 'Nombre (si es "Otro")', type: 'text', half: 2 },
-      { k: 'fecha', label: 'Fecha', type: 'date', half: 1 },
-      { k: 'hora', label: 'Hora', type: 'time', half: 2 },
-      { k: 'notas', label: 'Notas', type: 'text', ph: 'En ayunas, después de comer…' }
+      { k: 'valor', label: 'Peso (kg)', type: 'text', req: true, ph: '72.5', numeric: true, half: 1 },
+      { k: 'fecha', label: 'Fecha', type: 'date', half: 2 },
+      { k: 'notas', label: 'Nota (opcional)', type: 'text', ph: 'En ayunas, después de comer…' }
     ],
-    defaults: () => ({ tipo: 'peso', fecha: todayStr(), hora: nowTime() }),
+    defaults: () => ({ tipo: 'peso', fecha: todayStr() }),
+    beforeSave: (v) => { v.tipo = 'peso'; v.valor = (v.valor || '').replace(',', '.'); },
     sort: (a, b) => dt(b).localeCompare(dt(a)),
-    title: (m) => `${medLabel(m)}: ${m.valor}`,
+    title: (m) => `${m.valor} ${MEDICIONES[m.tipo]?.unit || ''}`.trim(),
     row: (m) => ({
       icon: MEDICIONES[m.tipo]?.icon || 'ruler', tint: 'var(--accent)',
-      title: medLabel(m), sub: join(dateMed(m.fecha), time12(m.hora), m.notas),
-      side: `${m.valor} ${MEDICIONES[m.tipo]?.unit || ''}`.trim()
+      title: `${m.valor} kg`, sub: join(dateMed(m.fecha), m.notas),
+      side: ''
     }),
-    detail: (m) => [['Valor', `${m.valor} ${MEDICIONES[m.tipo]?.unit || ''}`], ['Fecha', join(dateLong(m.fecha), time12(m.hora))], ['Notas', m.notas]],
+    detail: (m) => [['Peso', `${m.valor} ${MEDICIONES[m.tipo]?.unit || ''}`], ['Fecha', join(dateLong(m.fecha), time12(m.hora))], ['Nota', m.notas]],
     actions: () => []
   },
 

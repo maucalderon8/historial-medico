@@ -11,7 +11,7 @@
   const est = db.estudios.filter(EST_PEND);
   const citas = db.citas.filter((c) => CITA_ACTIVA(c) && c.fecha >= todayStr()).sort((a, b) => a.fecha.localeCompare(b.fecha));
   const last = {};
-  for (const m of [...db.mediciones].sort((a, b) => (b.fecha + (b.hora || '')).localeCompare(a.fecha + (a.hora || '')))) last[medLabel(m)] ||= m;
+  for (const m of db.mediciones.filter((x) => x.tipo === 'peso').sort((a, b) => (b.fecha + (b.hora || '')).localeCompare(a.fecha + (a.hora || '')))) last[medLabel(m)] ||= m;
 </script>
 
 <button class="btn primary no-print" onclick={() => window.print()}><Icon name="print" size={19} />Imprimir o guardar PDF</button>
@@ -42,7 +42,7 @@
     {#if est.length}<table><tbody>{#each est as e}<tr><td>{e.nombre}</td><td>{doctorName(e.doctor)}</td><td>{e.limite ? `antes del ${dateShort(e.limite)}` : ''}</td></tr>{/each}</tbody></table>{:else}<p class="none">Ninguno</p>{/if}
   </section>
 
-  <section><h2>Últimas mediciones</h2>
+  <section><h2>Peso</h2>
     {#if Object.keys(last).length}<table><tbody>{#each Object.entries(last) as [l, m]}<tr><td>{l}</td><td>{m.valor} {MEDICIONES[m.tipo]?.unit || ''}</td><td>{dateShort(m.fecha)}</td></tr>{/each}</tbody></table>{:else}<p class="none">—</p>{/if}
   </section>
 

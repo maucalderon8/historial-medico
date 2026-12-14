@@ -127,6 +127,8 @@ h1, h2, h3, p { margin: 0; }
 .input:focus { border-color: var(--accent); background: var(--card); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent); }
 input[type="date"].input { display: flex; align-items: center; min-height: 50px; }
 input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+input[type="date"].input, input[type="time"].input { min-width: 0; padding-right: 10px; }
+input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 4px; }
 
 .btn {
   display: flex; align-items: center; justify-content: center; gap: 8px;

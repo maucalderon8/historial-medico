@@ -55,7 +55,7 @@
 
     <button class="card resumen" onclick={() => openSheet('resumen')}>
       <Icon name="print" size={22} />
-      <span><b>Resumen para el doctor</b><small>Tu ficha, medicamentos, estudios y últimas mediciones en una hoja para imprimir o mandar en PDF.</small></span>
+      <span><b>Resumen para el doctor</b><small>Tu ficha, medicamentos, estudios y peso en una hoja para imprimir o mandar en PDF.</small></span>
       <Icon name="right" size={18} />
     </button>
   </div>
