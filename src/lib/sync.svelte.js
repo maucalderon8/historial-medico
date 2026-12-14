@@ -22,7 +22,7 @@ const setLinked = (on) => {
   } catch {}
 };
 
-async function api(path, opts = {}) {
+export async function api(path, opts = {}) {
   const res = await fetch(path, {
     credentials: 'same-origin',
     ...opts,

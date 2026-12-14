@@ -27,6 +27,7 @@ export function db() {
       kind text not null, id text not null, data jsonb not null,
       updated_at timestamptz not null default now(), primary key (kind, id))`);
     await q(`create table if not exists salud_login_failures (at timestamptz not null default now())`);
+    await q(`create table if not exists salud_settings (key text primary key, value text not null)`);
     return q;
   })().catch((e) => {
     ready = null;

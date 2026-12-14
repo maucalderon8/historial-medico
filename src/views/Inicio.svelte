@@ -1,6 +1,6 @@
 <script>
   import { db, ui, openSheet, setTab, doctorOf, patchItem } from '../lib/db.svelte.js';
-  import { CITA_ACTIVA, tintOf, completeReminder, citaIcs, celOf, telHref, waHref, SCHEMAS } from '../lib/schemas.js';
+  import { CITA_ACTIVA, tintOf, completeReminder, celOf, telHref, waHref, SCHEMAS } from '../lib/schemas.js';
   import { dayLabel, rel, time12 } from '../lib/format.js';
   import Icon from '../components/Icon.svelte';
   import Mediciones from './Mediciones.svelte';
@@ -33,10 +33,12 @@
           </span>
           {#if next.preguntas}<span class="qs"><Icon name="chat" size={15} />{next.preguntas.split('\n').filter(Boolean).length} pregunta(s) para el doctor</span>{/if}
         </button>
-        <div class="under">
-          <button class="pill" onclick={() => citaIcs(next)}><Icon name="calendar-add" size={17} />Calendario</button>
-          {#if celOf(nextDoc)}<a class="pill" href={telHref(nextDoc)}><Icon name="phone" size={17} />Llamar</a><a class="pill" href={waHref(nextDoc)} target="_blank" rel="noopener"><Icon name="chat" size={17} />WhatsApp</a>{/if}
-        </div>
+        {#if celOf(nextDoc)}
+          <div class="under">
+            <a class="pill" href={telHref(nextDoc)}><Icon name="phone" size={17} />Llamar</a>
+            <a class="pill" href={waHref(nextDoc)} target="_blank" rel="noopener"><Icon name="chat" size={17} />WhatsApp</a>
+          </div>
+        {:else}<span class="gap"></span>{/if}
         {#if citas.length > 1}
           <div class="later">
             {#each citas.slice(1, 4) as c (c.id)}
@@ -109,6 +111,7 @@
   .under { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 14px 20px 18px 24px; }
   .under .pill { justify-content: center; gap: 6px; padding: 0 6px; min-width: 0; font-size: 14px; white-space: nowrap; background: var(--card); }
   .under .pill :global(svg) { flex: none; }
+  .gap { display: block; height: 16px; }
   .later { border-top: 1px solid var(--line); background: var(--card); }
   .lc { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 18px 12px 24px; text-align: left; }
   .lc + .lc { border-top: 1px solid var(--line); }

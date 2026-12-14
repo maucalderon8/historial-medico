@@ -5,6 +5,7 @@
   import { exportFiles, importFiles, clearFiles } from '../lib/files.js';
   import { canNotify, notifyOn, askNotify } from '../lib/notify.js';
   import Account from './Account.svelte';
+  import CalendarLink from './CalendarLink.svelte';
 
   const standalone = typeof window !== 'undefined' && (window.navigator.standalone || matchMedia('(display-mode: standalone)').matches);
   let notif = $state(notifyOn());
@@ -68,6 +69,7 @@
 </script>
 
 {#if sync.cloud}<Account />{/if}
+{#if sync.cloud && sync.loggedIn}<CalendarLink />{/if}
 
 <h3>Avisos</h3>
 <div class="list">
@@ -75,7 +77,7 @@
     Notificaciones<span>{notif ? 'Activadas' : canNotify() ? 'Activar' : 'No disponibles aquí'}</span>
   </button>
 </div>
-<p class="note">Te avisa de citas (un día antes y el mismo día), pendientes con fecha y medicamentos por resurtir mientras la app está abierta o instalada. Para avisos garantizados usa “A mi calendario” en cada cita.</p>
+<p class="note">Te avisa de citas (un día antes y el mismo día), pendientes con fecha y medicamentos por resurtir mientras la app está abierta o instalada. Para avisos garantizados conecta tu calendario.</p>
 
 <h3>Tus datos</h3>
 <p class="note">{sync.loggedIn ? `${recordCount()} registros, guardados aquí y respaldados en tu cuenta.` : `Se guardan solo en este dispositivo (${recordCount()} registros). Descarga un respaldo de vez en cuando.`}</p>
