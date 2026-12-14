@@ -1,6 +1,7 @@
 <script>
   import { sync, login, logout, syncNow } from '../lib/sync.svelte.js';
   import { toast, closeSheet } from '../lib/db.svelte.js';
+  import Icon from './Icon.svelte';
 
   /** full: rendered as the app's sign-in screen instead of inside Ajustes. */
   let { full = false } = $props();
@@ -59,7 +60,7 @@
 {#if sync.loggedIn}
   <div class="box">
     <div class="who">
-      <span class="avatar">☁️</span>
+      <span class="avatar"><Icon name="cloud" size={22} /></span>
       <div>
         <b>Tu nube privada</b>
         <span class="state"><i class="status-dot" style:background={st[0]}></i>{st[1]}{sync.status === 'idle' && sync.last ? ` · ${ago(sync.last)}` : ''}</span>
@@ -85,7 +86,7 @@
   .box .input { background: var(--card); }
   .who { display: flex; align-items: center; gap: 12px; }
   .who div { display: flex; flex-direction: column; min-width: 0; }
-  .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 19px; flex: none; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--card); display: grid; place-items: center; color: var(--accent); flex: none; }
   .state { font-size: 13px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
   .err { font-size: 12px; color: var(--bad-ink); word-break: break-word; }
   .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }

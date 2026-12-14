@@ -4,6 +4,7 @@
   import { dateShort } from '../lib/format.js';
   import Item from '../components/Item.svelte';
   import LineChart from '../components/LineChart.svelte';
+  import Icon from '../components/Icon.svelte';
 
   // Shown on Inicio: the chart for one type and its last few readings.
   const s = SCHEMAS.mediciones;
@@ -20,13 +21,13 @@
 
 {#if !db.mediciones.length}
   <button class="card quiet" onclick={() => openSheet('mediciones')}>
-    <span class="big">📈</span>
+    <span class="big"><Icon name="mediciones" size={22} /></span>
     <span><b>Lleva el control de tus números</b><small>Peso, presión, glucosa, oxigenación… toca para anotar la primera.</small></span>
   </button>
 {:else}
   <div class="chips">
     {#each types as t (t)}
-      <button class="chip" class:sel={t === cur} onclick={() => (tipo = t)}>{MEDICIONES[t]?.emoji} {MEDICIONES[t]?.label}</button>
+      <button class="chip" class:sel={t === cur} onclick={() => (tipo = t)}><Icon name={MEDICIONES[t]?.icon || 'ruler'} size={16} />{MEDICIONES[t]?.label}</button>
     {/each}
   </div>
 
@@ -35,7 +36,7 @@
     <div class="hero md num">{list[0].valor} <small>{MEDICIONES[cur]?.unit}</small></div>
     <span class="sub">
       {dateShort(list[0].fecha)}
-      {#if delta !== null && delta !== 0}· <b class:up={delta > 0}>{delta > 0 ? '▲' : '▼'} {Math.abs(Math.round(delta * 10) / 10)}</b> vs. anterior{/if}
+      {#if delta !== null && delta !== 0}· <b class="delta"><Icon name={delta > 0 ? 'arrow-up' : 'arrow-down'} size={14} />{Math.abs(Math.round(delta * 10) / 10)}</b> vs. anterior{/if}
     </span>
     {#if points.length >= 2}<div class="plot"><LineChart {points} /></div>{/if}
   </div>
@@ -59,7 +60,8 @@
   .hist { margin-top: 10px; }
   .all { width: 100%; padding: 12px; font-size: 14px; font-weight: 600; color: var(--ink-2); border-top: 1px solid var(--ring); }
   .quiet { display: flex !important; align-items: center; gap: 14px; width: 100%; text-align: left; }
-  .quiet .big { font-size: 30px; }
+  .quiet .big { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; color: var(--accent); background: var(--accent-soft); }
+  .delta { display: inline-flex; align-items: center; gap: 2px; vertical-align: -2px; }
   .quiet b { display: block; font-size: 15px; }
   .quiet small { font-size: 13px; color: var(--muted); }
 </style>

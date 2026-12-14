@@ -5,7 +5,7 @@
   import Icon from '../components/Icon.svelte';
 
   let { sections } = $props();
-  const count = (id) => (db[id] ? db[id].length : null);
+  const count = (id) => (Array.isArray(db[id]) ? db[id].length : null);
 </script>
 
 <div class="grid">

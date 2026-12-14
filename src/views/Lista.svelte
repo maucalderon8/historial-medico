@@ -68,7 +68,7 @@
 
 {#if !items.length}
   <div class="empty">
-    <div class="big">{s.emoji}</div>
+    <div class="big"><Icon name={s.icon} size={30} /></div>
     {#if q || doc}
       <b>Sin resultados</b>Prueba con otra búsqueda.
     {:else if db[kind].length}

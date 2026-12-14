@@ -38,11 +38,11 @@
   const openAgenda = (a) => openSheet('detail', a.it, { kind: a.kind });
 </script>
 
-<p class="hello">{hello}{first ? `, ${first}` : ''} 👋 <span>{dateLong(t)}</span></p>
+<p class="hello">{hello}{first ? `, ${first}` : ''} <span>{dateLong(t)}</span></p>
 
 {#if empty}
   <div class="card welcome">
-    <p class="big">🩺</p>
+    <p class="big"><Icon name="doctores" size={26} /></p>
     <h2>Bienvenido a tu historial médico</h2>
     <p class="sub">Tres pasos para empezar:</p>
     <ol>
@@ -64,10 +64,10 @@
           <span><Icon name="calendar" size={17} />{dayLabel(next.fecha)}{next.hora ? `, ${time12(next.hora)}` : ''}</span>
           {#if next.lugar || nextDoc?.direccion}<span><Icon name="map" size={17} />{next.lugar || nextDoc.direccion}</span>{/if}
         </span>
-        {#if next.preguntas}<span class="q">💬 {next.preguntas.split('\n').filter(Boolean).length} pregunta(s) para el doctor</span>{/if}
+        {#if next.preguntas}<span class="qs"><Icon name="chat" size={15} />{next.preguntas.split('\n').filter(Boolean).length} pregunta(s) para el doctor</span>{/if}
       </button>
       <div class="actions under">
-        <button class="pill" onclick={() => citaIcs(next)}><Icon name="calendar-add" size={17} />A mi calendario</button>
+        <button class="pill" onclick={() => citaIcs(next)}><Icon name="calendar-add" size={17} />Calendario</button>
         {#if celOf(nextDoc)}<a class="pill" href={telHref(nextDoc)}><Icon name="phone" size={17} />Llamar</a><a class="pill" href={waHref(nextDoc)} target="_blank" rel="noopener"><Icon name="chat" size={17} />WhatsApp</a>{/if}
       </div>
     {:else if !empty}
@@ -127,7 +127,7 @@
             <span class="dl">{dayLabel(d.date)}</span>
             {#each d.items as a (a.kind + a.it.id)}
               <div class="ag" style:--t={a.tint}>
-                <span class="dot">{a.emoji}</span>
+                <span class="dot"><Icon name={a.icon} size={17} /></span>
                 <button class="txt" onclick={() => openAgenda(a)}>
                   <b>{a.title}</b>
                   <small>{[time12(a.time), a.sub].filter(Boolean).join(' · ')}</small>
@@ -139,7 +139,7 @@
         {/each}
       </div>
     {:else}
-      <div class="card quiet">Sin citas ni estudios en las próximas dos semanas. 🎉</div>
+      <div class="card quiet">Sin citas ni estudios en las próximas dos semanas.</div>
     {/if}
   </div>
 
@@ -150,7 +150,7 @@
         {#each estudios.slice(0, 4) as e (e.id)}
           <button class="mini" onclick={() => openSheet('detail', e, { kind: 'estudios' })} style:--t={tintOf(e.doctor)}>
             <span class="bar"></span>
-            <span class="mt"><b>{e.nombre}</b><small>{[doctorOf(e.doctor)?.nombre, e.estado === 'agendado' && e.fecha ? `agendado ${dateShort(e.fecha)}` : e.limite ? `antes del ${dateShort(e.limite)}` : '', e.preparacion && `⚠️ ${e.preparacion}`].filter(Boolean).join(' · ')}</small></span>
+            <span class="mt"><b>{e.nombre}</b><small>{[doctorOf(e.doctor)?.nombre, e.estado === 'agendado' && e.fecha ? `agendado ${dateShort(e.fecha)}` : e.limite ? `antes del ${dateShort(e.limite)}` : '', e.preparacion && `Prep.: ${e.preparacion}`].filter(Boolean).join(' · ')}</small></span>
             {#if e.estado === 'pendiente' && e.limite && daysTo(e.limite) < 0}<span class="badge bad">Vencido</span>
             {:else if e.estado === 'agendado'}<span class="badge info">Agendado</span>{/if}
           </button>
@@ -166,7 +166,7 @@
       <div class="list-card">
         {#each meds as m (m.id)}
           <button class="mini" onclick={() => openSheet('detail', m, { kind: 'medicamentos' })} style:--t={tintOf(m.doctor)}>
-            <span class="pi">💊</span>
+            <span class="pi"><Icon name="medicamentos" size={18} /></span>
             <span class="mt"><b>{m.nombre}</b><small>{[m.dosis, m.frecuencia, m.horario].filter(Boolean).join(' · ')}</small></span>
             {#if resurtir.includes(m)}<span class="badge warn">Resurtir {rel(m.resurtir)}</span>{/if}
           </button>
@@ -190,7 +190,7 @@
   button.card:active { transform: scale(.985); }
 
   .welcome { margin-bottom: 14px; }
-  .welcome .big { font-size: 36px; }
+  .welcome .big { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); }
   .welcome h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin: 6px 0 4px; }
   .welcome ol { margin: 10px 0 0; padding-left: 20px; line-height: 1.6; color: var(--ink-2); }
   .welcome ol button { font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
@@ -203,11 +203,13 @@
   .when { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 14.5px; font-weight: 600; }
   .when span { display: flex; align-items: center; gap: 8px; }
   .when :global(svg) { color: var(--t); flex: none; }
-  .q { margin-top: 10px; font-size: 13px; color: var(--ink-2); }
-  .under { margin: 10px 0 0; }
+  .qs { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+  .under { margin: 10px 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  .under .pill { justify-content: center; gap: 6px; padding: 0 6px; min-width: 0; font-size: 14px; white-space: nowrap; }
+  .under .pill :global(svg) { flex: none; }
 
   .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
-  .stat { padding: 14px 12px; margin: 0 !important; }
+  .stat { padding: 14px 14px 13px; margin: 0 !important; display: flex !important; flex-direction: column; justify-content: flex-start; }
   .stat b { display: block; font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
   .stat span { font-size: 12px; color: var(--muted); font-weight: 500; line-height: 1.25; display: block; margin-top: 2px; }
   .stat.alert b { color: var(--bad-ink); }
@@ -219,7 +221,7 @@
   .agenda .day { padding: 10px 0 6px; }
   .dl { display: block; padding: 0 16px 4px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
   .ag { display: flex; align-items: center; gap: 12px; padding: 7px 16px; }
-  .dot { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--t) 16%, var(--card)); font-size: 16px; flex: none; box-shadow: inset 3px 0 0 var(--t); }
+  .dot { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: color-mix(in srgb, var(--t) 85%, var(--ink)); background: color-mix(in srgb, var(--t) 14%, var(--card)); flex: none; }
   .chk { width: 26px; height: 26px; margin: 0 4px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--base); flex: none; transition: background .15s; }
   .chk:active { background: var(--good); }
   .chk.on { background: var(--good); box-shadow: none; color: #fff; display: grid; place-items: center; }
@@ -236,7 +238,7 @@
   .mini { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; text-align: left; }
   .mini:active { background: var(--card-2); }
   .bar { width: 4px; align-self: stretch; border-radius: 4px; background: var(--t); flex: none; }
-  .pi { font-size: 20px; }
+  .pi { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex: none; color: color-mix(in srgb, var(--t) 85%, var(--ink)); background: color-mix(in srgb, var(--t) 14%, var(--card)); }
   .mt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .mt b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mt small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

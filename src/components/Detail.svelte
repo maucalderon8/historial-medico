@@ -28,7 +28,7 @@
   {#if r.date}
     <span class="ico cal"><small>{new Date(r.date + 'T00:00').toLocaleDateString('es-MX', { month: 'short' }).replace('.', '')}</small><b>{+r.date.slice(8)}</b></span>
   {:else}
-    <span class="ico">{r.initials || r.emoji || s.emoji}</span>
+    <span class="ico">{#if r.initials}{r.initials}{:else}<Icon name={r.icon || s.icon} size={26} />{/if}</span>
   {/if}
   <div>
     <h3>{r.title}</h3>
@@ -71,7 +71,7 @@
 
 <style>
   .head { display: flex; align-items: center; gap: 14px; margin: 6px 0 16px; }
-  .ico { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; font-size: 26px; font-weight: 700; color: var(--t); background: color-mix(in srgb, var(--t) 16%, var(--card)); flex: none; }
+  .ico { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; font-size: 20px; font-weight: 700; color: color-mix(in srgb, var(--t) 85%, var(--ink)); background: color-mix(in srgb, var(--t) 16%, var(--card)); flex: none; }
   .cal { display: flex; flex-direction: column; line-height: 1; gap: 2px; box-shadow: inset 4px 0 0 var(--t); }
   .cal small { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
   .cal b { font-size: 22px; color: var(--ink); }

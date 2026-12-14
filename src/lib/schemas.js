@@ -27,23 +27,23 @@ export const waHref = (d) => {
   const n = celOf(d).replace(/\D/g, '');
   return `https://wa.me/${(n.length === 10 ? '52' : '') + n}`;
 };
-export const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+export const stars = (n) => `${n} de 5`;
 
 export const MEDICIONES = {
-  peso: { label: 'Peso', unit: 'kg', emoji: '⚖️' },
-  presion: { label: 'Presión arterial', unit: 'mmHg', emoji: '❤️', ph: '120/80' },
-  glucosa: { label: 'Glucosa', unit: 'mg/dL', emoji: '🩸' },
-  pulso: { label: 'Frecuencia cardiaca', unit: 'lpm', emoji: '💓' },
-  temperatura: { label: 'Temperatura', unit: '°C', emoji: '🌡️' },
-  oxigeno: { label: 'Oxigenación', unit: '%', emoji: '🫁' },
-  colesterol: { label: 'Colesterol', unit: 'mg/dL', emoji: '🧈' },
-  otro: { label: 'Otro', unit: '', emoji: '📏' }
+  peso: { label: 'Peso', unit: 'kg', icon: 'scale' },
+  presion: { label: 'Presión arterial', unit: 'mmHg', icon: 'gauge', ph: '120/80' },
+  glucosa: { label: 'Glucosa', unit: 'mg/dL', icon: 'droplet' },
+  pulso: { label: 'Frecuencia cardiaca', unit: 'lpm', icon: 'heart' },
+  temperatura: { label: 'Temperatura', unit: '°C', icon: 'thermometer' },
+  oxigeno: { label: 'Oxigenación', unit: '%', icon: 'wind' },
+  colesterol: { label: 'Colesterol', unit: 'mg/dL', icon: 'flask' },
+  otro: { label: 'Otro', unit: '', icon: 'ruler' }
 };
 export const medLabel = (m) => (m.tipo === 'otro' && m.nombre ? m.nombre : MEDICIONES[m.tipo]?.label || m.tipo);
 
 const ESTADO_CITA = { pendiente: ['Por confirmar', 'warn'], confirmada: ['Confirmada', 'info'], realizada: ['Realizada', 'good'], cancelada: ['Cancelada', 'bad'] };
 const ESTADO_EST = { pendiente: ['Por hacer', 'warn'], agendado: ['Agendado', 'info'], realizado: ['Esperando resultados', ''], entregado: ['Resultados listos', 'good'] };
-const TIPO_DOC = { analisis: ['🧪', 'Análisis'], receta: ['📝', 'Receta'], imagen: ['🩻', 'Imagen'], informe: ['📄', 'Informe'], factura: ['🧾', 'Factura'], otro: ['📎', 'Otro'] };
+const TIPO_DOC = { analisis: ['flask', 'Análisis'], receta: ['receta', 'Receta'], imagen: ['scan', 'Imagen'], informe: ['file-text', 'Informe'], factura: ['receipt', 'Factura'], otro: ['clip', 'Otro'] };
 
 export function citaIcs(c) {
   const doc = doctorOf(c.doctor);
@@ -92,7 +92,7 @@ export function streak(h) {
    types: text, textarea, date, time, number, select, seg, doctor, check, file, tel, email, color, range */
 export const SCHEMAS = {
   citas: {
-    label: 'Citas', one: 'cita', new: 'Nueva cita', icon: 'citas', emoji: '📅',
+    label: 'Citas', one: 'cita', new: 'Nueva cita', icon: 'citas',
     fields: [
       { k: 'doctor', label: 'Doctor', type: 'doctor' },
       { k: 'fecha', label: 'Fecha', type: 'date', req: true, half: 1 },
@@ -147,7 +147,7 @@ export const SCHEMAS = {
   },
 
   doctores: {
-    label: 'Doctores', one: 'doctor', new: 'Nuevo doctor', icon: 'doctores', emoji: '🩺',
+    label: 'Doctores', one: 'doctor', new: 'Nuevo doctor', icon: 'doctores',
     fields: [
       { k: 'nombre', label: 'Nombre', type: 'text', req: true, ph: 'Dra. Ana López' },
       { k: 'especialidad', label: 'Especialidad', type: 'pick', opts: ESPECIALIDADES, ph: 'Escribe la especialidad' },
@@ -173,7 +173,8 @@ export const SCHEMAS = {
         initials: d.nombre.replace(/^(dra?\.?\s+)/i, '').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase(),
         tint: COLORS[d.color ?? 0],
         title: d.nombre,
-        sub: join(d.rating && stars(d.rating), d.especialidad, pend && `${pend} estudio${pend > 1 ? 's' : ''} pendiente${pend > 1 ? 's' : ''}`),
+        rating: d.rating || 0,
+        sub: join(d.especialidad, pend && `${pend} estudio${pend > 1 ? 's' : ''} pendiente${pend > 1 ? 's' : ''}`),
         side: next ? dateShort(next.fecha) : '',
         sideSub: next ? 'próxima cita' : 'sin cita'
       };
@@ -193,7 +194,7 @@ export const SCHEMAS = {
   },
 
   estudios: {
-    label: 'Estudios', one: 'estudio', new: 'Nuevo estudio', icon: 'estudios', emoji: '🧪',
+    label: 'Estudios', one: 'estudio', new: 'Nuevo estudio', icon: 'estudios',
     fields: [
       { k: 'nombre', label: 'Estudio', type: 'text', req: true, ph: 'Química sanguínea, ultrasonido…' },
       { k: 'doctor', label: 'Lo pidió', type: 'doctor' },
@@ -218,9 +219,9 @@ export const SCHEMAS = {
       const late = EST_PEND(e) && e.limite && daysTo(e.limite) < 0;
       const [st, tone] = ESTADO_EST[e.estado] || ['', ''];
       return {
-        emoji: '🧪', tint: tintOf(e.doctor),
+        icon: 'estudios', tint: tintOf(e.doctor),
         title: e.nombre,
-        sub: join(doctorName(e.doctor), e.estado === 'agendado' && e.fecha ? `${dateMed(e.fecha)} ${time12(e.hora)}` : e.limite && EST_PEND(e) ? `antes del ${dateShort(e.limite)}` : e.fecha ? dateShort(e.fecha) : '', e.preparacion && `⚠️ ${e.preparacion}`),
+        sub: join(doctorName(e.doctor), e.estado === 'agendado' && e.fecha ? `${dateMed(e.fecha)} ${time12(e.hora)}` : e.limite && EST_PEND(e) ? `antes del ${dateShort(e.limite)}` : e.fecha ? dateShort(e.fecha) : '', e.preparacion && `Prep.: ${e.preparacion}`),
         badge: late ? ['Vencido', 'bad'] : [st, tone],
         clip: !!e.fileId
       };
@@ -240,7 +241,7 @@ export const SCHEMAS = {
   },
 
   medicamentos: {
-    label: 'Medicinas', one: 'medicamento', new: 'Nuevo medicamento', icon: 'medicamentos', emoji: '💊',
+    label: 'Medicinas', one: 'medicamento', new: 'Nuevo medicamento', icon: 'medicamentos',
     fields: [
       { k: 'nombre', label: 'Medicamento', type: 'text', req: true, ph: 'Metformina' },
       { k: 'dosis', label: 'Dosis', type: 'text', half: 1, ph: '500 mg · 1 tableta' },
@@ -266,7 +267,7 @@ export const SCHEMAS = {
       const r = daysTo(m.resurtir);
       const ended = m.fin && m.fin < todayStr();
       return {
-        emoji: '💊', tint: tintOf(m.doctor),
+        icon: 'medicamentos', tint: tintOf(m.doctor),
         title: m.nombre,
         sub: join(m.dosis, m.frecuencia, m.horario),
         badge: !m.activo || ended ? ['Suspendido', ''] : m.resurtir && r <= 5 ? [r < 0 ? 'Resurtir ya' : `Resurtir ${rel(m.resurtir)}`, r < 0 ? 'bad' : 'warn'] : null,
@@ -287,11 +288,11 @@ export const SCHEMAS = {
   },
 
   archivos: {
-    label: 'Documentos', one: 'documento', new: 'Nuevo documento', icon: 'archivos', emoji: '📁',
+    label: 'Documentos', one: 'documento', new: 'Nuevo documento', icon: 'archivos',
     fields: [
       { k: 'file', label: 'Archivo (PDF o foto)', type: 'file' },
       { k: 'titulo', label: 'Título', type: 'text', req: true, ph: 'Biometría hemática, receta Dra. López…' },
-      { k: 'tipo', label: 'Tipo', type: 'select', opts: Object.entries(TIPO_DOC).map(([k, [e, l]]) => [k, `${e} ${l}`]) },
+      { k: 'tipo', label: 'Tipo', type: 'select', opts: Object.entries(TIPO_DOC).map(([k, [, l]]) => [k, l]) },
       { k: 'fecha', label: 'Fecha', type: 'date', half: 1 },
       { k: 'doctor', label: 'Doctor', type: 'doctor', half: 2 },
       { k: 'notas', label: 'Notas', type: 'textarea' }
@@ -307,7 +308,7 @@ export const SCHEMAS = {
     group: (a) => (a.fecha ? a.fecha.slice(0, 4) : 'Sin fecha'),
     title: (a) => a.titulo,
     row: (a) => ({
-      emoji: TIPO_DOC[a.tipo]?.[0] || '📎', tint: tintOf(a.doctor),
+      icon: TIPO_DOC[a.tipo]?.[0] || 'clip', tint: tintOf(a.doctor),
       title: a.titulo,
       sub: join(TIPO_DOC[a.tipo]?.[1], dateShort(a.fecha), doctorName(a.doctor)),
       clip: !!a.fileId
@@ -317,7 +318,7 @@ export const SCHEMAS = {
   },
 
   recordatorios: {
-    label: 'Pendientes', one: 'pendiente', new: 'Nuevo pendiente', icon: 'recordatorios', emoji: '✅',
+    label: 'Pendientes', one: 'pendiente', new: 'Nuevo pendiente', icon: 'check',
     fields: [
       { k: 'titulo', label: '¿Qué tienes que hacer?', type: 'text', req: true, ph: 'Llamar para agendar, recoger resultados…' },
       { k: 'fecha', label: 'Para cuándo (opcional)', type: 'date', half: 1 },
@@ -334,7 +335,7 @@ export const SCHEMAS = {
       return {
         check: true, checked: !!r.hecho,
         title: r.titulo,
-        sub: join(r.fecha && dateMed(r.fecha), time12(r.hora), r.repetir && `🔁 ${r.repetir}`),
+        sub: join(r.fecha && dateMed(r.fecha), time12(r.hora), r.repetir && `se repite ${r.repetir}`),
         badge: !r.hecho && n <= 0 ? [n < 0 ? 'Atrasado' : 'Hoy', n < 0 ? 'bad' : 'warn'] : null,
         side: !r.hecho && r.fecha && n > 0 ? rel(r.fecha) : '',
         done: r.hecho
@@ -362,9 +363,9 @@ export const SCHEMAS = {
   },
 
   mediciones: {
-    label: 'Mediciones', one: 'medición', new: 'Nueva medición', icon: 'mediciones', emoji: '📈',
+    label: 'Mediciones', one: 'medición', new: 'Nueva medición', icon: 'mediciones',
     fields: [
-      { k: 'tipo', label: 'Tipo', type: 'select', opts: Object.entries(MEDICIONES).map(([k, v]) => [k, `${v.emoji} ${v.label}${v.unit ? ` (${v.unit})` : ''}`]) },
+      { k: 'tipo', label: 'Tipo', type: 'select', opts: Object.entries(MEDICIONES).map(([k, v]) => [k, `${v.label}${v.unit ? ` (${v.unit})` : ''}`]) },
       { k: 'valor', label: 'Valor', type: 'text', req: true, ph: 'Ej. 72.5 o 120/80', half: 1, numeric: true },
       { k: 'nombre', label: 'Nombre (si es "Otro")', type: 'text', half: 2 },
       { k: 'fecha', label: 'Fecha', type: 'date', half: 1 },
@@ -375,7 +376,7 @@ export const SCHEMAS = {
     sort: (a, b) => dt(b).localeCompare(dt(a)),
     title: (m) => `${medLabel(m)}: ${m.valor}`,
     row: (m) => ({
-      emoji: MEDICIONES[m.tipo]?.emoji || '📏', tint: 'var(--c0)',
+      icon: MEDICIONES[m.tipo]?.icon || 'ruler', tint: 'var(--accent)',
       title: medLabel(m), sub: join(dateMed(m.fecha), time12(m.hora), m.notas),
       side: `${m.valor} ${MEDICIONES[m.tipo]?.unit || ''}`.trim()
     }),
@@ -431,8 +432,8 @@ export function agenda(days = 14) {
   const t = todayStr();
   const until = addDays(t, days);
   const out = [];
-  for (const c of db.citas) if (CITA_ACTIVA(c) && c.fecha >= t && c.fecha <= until) out.push({ kind: 'citas', it: c, date: c.fecha, time: c.hora, emoji: '🩺', title: doctorName(c.doctor) || c.motivo || 'Cita', sub: join(doctorOf(c.doctor)?.especialidad, c.motivo), tint: tintOf(c.doctor) });
-  for (const e of db.estudios) if (e.estado === 'agendado' && e.fecha && e.fecha >= t && e.fecha <= until) out.push({ kind: 'estudios', it: e, date: e.fecha, time: e.hora, emoji: '🧪', title: e.nombre, sub: join(e.laboratorio, e.preparacion && `⚠️ ${e.preparacion}`), tint: tintOf(e.doctor) });
+  for (const c of db.citas) if (CITA_ACTIVA(c) && c.fecha >= t && c.fecha <= until) out.push({ kind: 'citas', it: c, date: c.fecha, time: c.hora, icon: 'doctores', title: doctorName(c.doctor) || c.motivo || 'Cita', sub: join(doctorOf(c.doctor)?.especialidad, c.motivo), tint: tintOf(c.doctor) });
+  for (const e of db.estudios) if (e.estado === 'agendado' && e.fecha && e.fecha >= t && e.fecha <= until) out.push({ kind: 'estudios', it: e, date: e.fecha, time: e.hora, icon: 'estudios', title: e.nombre, sub: join(e.laboratorio, e.preparacion && `Prep.: ${e.preparacion}`), tint: tintOf(e.doctor) });
   return out.sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
 }
 export { CITA_ACTIVA, EST_PEND };

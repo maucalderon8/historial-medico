@@ -72,7 +72,7 @@
 <h3>Avisos</h3>
 <div class="list">
   <button onclick={enableNotif} disabled={notif || !canNotify()}>
-    Notificaciones<span>{notif ? '✅ Activadas' : canNotify() ? 'Activar' : 'No disponibles aquí'}</span>
+    Notificaciones<span>{notif ? 'Activadas' : canNotify() ? 'Activar' : 'No disponibles aquí'}</span>
   </button>
 </div>
 <p class="note">Te avisa de citas (un día antes y el mismo día), pendientes con fecha y medicamentos por resurtir mientras la app está abierta o instalada. Para avisos garantizados usa “A mi calendario” en cada cita.</p>

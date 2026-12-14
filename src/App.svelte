@@ -107,6 +107,7 @@
         {#if sync.cloud && sync.loggedIn}
           <span class="sync" title={sync.status === 'error' ? sync.error : ''}><i class="status-dot" style:background={sync.status === 'idle' ? 'var(--good)' : sync.status === 'error' ? 'var(--bad)' : sync.status === 'syncing' ? 'var(--warn)' : 'var(--muted)'}></i></span>
         {/if}
+        {#if tab.add}<button class="head-add" onclick={() => openSheet(tab.add)}><Icon name="plus" size={18} />{SCHEMAS[tab.add].new}<kbd>N</kbd></button>{/if}
         <button class="icon-btn" onclick={() => openSheet('settings')} aria-label="Ajustes"><Icon name="gear" size={21} /></button>
       </div>
     </header>
@@ -174,6 +175,7 @@
   .back { flex-basis: 100%; display: flex; align-items: center; gap: 2px; height: 26px; margin-left: -6px; font-size: 15px; font-weight: 600; color: var(--ink-2); }
   h1 { flex: 1; font-size: 32px; font-weight: 800; letter-spacing: -0.03em; }
   .sync { display: grid; place-items: center; width: 20px; }
+  .head-add { display: none; }
   .icon-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-2); background: var(--card); box-shadow: 0 0 0 1px var(--ring); }
 
   main {
@@ -260,6 +262,15 @@
     h1 { font-size: 30px; }
     main { max-width: var(--content); padding: 12px 40px 120px; }
 
+    .fab { display: none !important; }
+    .head-add {
+      display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px 0 12px; border-radius: 999px;
+      background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 14.5px;
+      box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent) 60%, transparent); transition: transform .12s var(--ease), opacity .15s;
+    }
+    .head-add:hover { opacity: .9; }
+    .head-add:active { transform: scale(.97); }
+    .head-add kbd { background: color-mix(in srgb, var(--on-accent) 18%, transparent); color: var(--on-accent); box-shadow: none; }
     .fab {
       bottom: 28px; right: 28px; width: auto; height: 52px; padding: 0 20px 0 16px; border-radius: 999px;
       display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px;

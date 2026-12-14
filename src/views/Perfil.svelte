@@ -7,11 +7,11 @@
   const p = $derived(db.perfil);
   const filled = $derived(PERFIL_FIELDS.filter((f) => p[f.k]));
   const key = $derived([
-    ['🩸', 'Sangre', p.sangre],
-    ['🎂', 'Edad', p.nacimiento ? `${age(p.nacimiento)} años` : ''],
-    ['📏', 'Estatura', p.estatura ? `${p.estatura} cm` : '']
+    ['droplet', 'Sangre', p.sangre],
+    ['cake', 'Edad', p.nacimiento ? `${age(p.nacimiento)} años` : ''],
+    ['ruler', 'Estatura', p.estatura ? `${p.estatura} cm` : '']
   ].filter(([, , v]) => v));
-  const rest = $derived(filled.filter((f) => !['nombre', 'sangre', 'estatura', 'alergias', 'emergencia'].includes(f.k)));
+  const rest = $derived(filled.filter((f) => !['nombre', 'nacimiento', 'sangre', 'estatura', 'alergias', 'emergencia'].includes(f.k)));
 </script>
 
 <div class="dash-grid">
@@ -27,16 +27,16 @@
 
     {#if key.length}
       <div class="keys">
-        {#each key as [e, l, v]}<div class="card k"><span>{e}</span><b>{v}</b><small>{l}</small></div>{/each}
+        {#each key as [e, l, v]}<div class="card k"><span class="ki"><Icon name={e} size={18} /></span><b>{v}</b><small>{l}</small></div>{/each}
       </div>
     {/if}
 
     <div class="card alert" class:emptyish={!p.alergias}>
-      <span class="eyebrow">⚠️ Alergias</span>
+      <span class="eyebrow"><Icon name="alert" size={15} />Alergias</span>
       <p>{p.alergias || 'Sin registrar. Es lo primero que te preguntará cualquier doctor.'}</p>
     </div>
     <div class="card">
-      <span class="eyebrow">🆘 Contacto de emergencia</span>
+      <span class="eyebrow"><Icon name="lifebuoy" size={15} />Contacto de emergencia</span>
       <p>{p.emergencia || 'Sin registrar'}</p>
     </div>
   </div>
@@ -66,10 +66,10 @@
   .av { width: 58px; height: 58px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: 20px; font-weight: 700; flex: none; }
   .nm { flex: 1; min-width: 0; }
   .nm h2 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
-  .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+  .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
   .k { margin: 0 !important; padding: 14px; display: flex; flex-direction: column; }
-  .k span { font-size: 20px; }
-  .k b { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  .ki { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); }
+  .k b { font-size: 20px; font-weight: 700; margin-top: 10px; }
   .k small { font-size: 12px; color: var(--muted); }
   .card p { margin-top: 6px; white-space: pre-wrap; font-size: 15.5px; }
   .alert { background: color-mix(in srgb, var(--bad) 9%, var(--card)); }

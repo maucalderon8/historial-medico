@@ -2,6 +2,7 @@
   // Generic form built from a field list (see lib/schemas.js).
   import { db } from '../lib/db.svelte.js';
   import { COLORS } from '../lib/schemas.js';
+  import Icon from './Icon.svelte';
 
   let { fields, values = {}, onsave, ondelete = null, saveLabel = 'Guardar' } = $props();
 
@@ -74,7 +75,7 @@
             {:else if f.type === 'stars'}
               <div class="stars" role="radiogroup" aria-label={f.label}>
                 {#each [1, 2, 3, 4, 5] as n}
-                  <button type="button" role="radio" aria-checked={v[f.k] === n} aria-label="{n} de 5" class:on={(v[f.k] || 0) >= n} onclick={() => (v[f.k] = v[f.k] === n ? 0 : n)}>★</button>
+                  <button type="button" role="radio" aria-checked={v[f.k] === n} aria-label="{n} de 5" class:on={(v[f.k] || 0) >= n} onclick={() => (v[f.k] = v[f.k] === n ? 0 : n)}><Icon name="star" size={30} fill /></button>
                 {/each}
                 <small>{v[f.k] ? ['Mala', 'Regular', 'Buena', 'Muy buena', 'Excelente'][v[f.k] - 1] : 'Sin calificar'}</small>
               </div>
@@ -85,7 +86,7 @@
               </select>
               {#if !db.doctores.length}<small class="hint">Agrega a tus doctores en la sección Doctores para elegirlos aquí.</small>{/if}
             {:else if f.type === 'seg'}
-              <div class="seg">
+              <div class="seg" class:many={f.opts.length > 3}>
                 {#each f.opts as [k, l]}<button type="button" class:on={(v[f.k] ?? '') === k} onclick={() => (v[f.k] = k)}>{l}</button>{/each}
               </div>
             {:else if f.type === 'color'}
@@ -101,7 +102,7 @@
               </div>
             {:else if f.type === 'file'}
               <span class="file">
-                <span class="pick">{file ? '📎 ' + file.name : v.fileName ? '📎 ' + v.fileName : 'Elegir PDF o foto'}</span>
+                <span class="pick"><Icon name={file || v.fileName ? 'clip' : 'plus'} size={17} />{file ? file.name : v.fileName ? v.fileName : 'Elegir PDF o foto'}</span>
                 {#if file || v.fileName}<small>Toca para cambiarlo</small>{/if}
                 <input type="file" accept="image/*,application/pdf" onchange={pickFile} />
               </span>
@@ -136,13 +137,14 @@
   .row2 .check { margin-top: 44px; }
   .check input { width: 22px; height: 22px; accent-color: var(--accent); }
   .seg { grid-auto-columns: minmax(0, 1fr); }
-  .seg button { font-size: 13px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seg button { font-size: 13.5px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 480px) { .seg.many { grid-auto-flow: row; grid-template-columns: 1fr 1fr; gap: 3px; } }
   .colors { display: flex; gap: 10px; flex-wrap: wrap; }
   .colors button { width: 34px; height: 34px; border-radius: 50%; background: var(--c); transition: transform .12s var(--ease); }
   .colors button.on { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--c); transform: scale(1.05); }
   .other { margin-top: 8px; }
   .stars { display: flex; align-items: center; gap: 2px; }
-  .stars button { font-size: 32px; line-height: 1; width: 42px; height: 44px; color: var(--base); transition: transform .12s var(--ease), color .12s; }
+  .stars button { display: grid; place-items: center; width: 44px; height: 44px; color: var(--base); transition: transform .12s var(--ease), color .12s; }
   .stars button.on { color: var(--warn); }
   .stars button:active { transform: scale(.88); }
   .stars small { margin-left: 10px; color: var(--muted); font-size: 13px; font-weight: 600; }
@@ -151,7 +153,7 @@
   .range b { font-size: 22px; min-width: 52px; text-align: right; }
   .range small { font-size: 13px; color: var(--muted); }
   .file { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 64px; padding: 10px 14px; border-radius: var(--r-sm); border: 1.5px dashed var(--base); background: var(--card-2); cursor: pointer; }
-  .file .pick { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file .pick { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .file small { color: var(--muted); font-size: 12px; }
   .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 </style>

@@ -37,17 +37,17 @@ function check() {
   };
   for (const r of db.recordatorios) {
     if (r.hecho) continue;
-    if (r.fecha < t || (r.fecha === t && (r.hora || '09:00') <= hm)) fire(`r:${r.id}:${r.fecha}`, `🔔 ${r.titulo}`, r.notas || 'Recordatorio');
+    if (r.fecha < t || (r.fecha === t && (r.hora || '09:00') <= hm)) fire(`r:${r.id}:${r.fecha}`, r.titulo, r.notas || 'Pendiente');
   }
   for (const c of db.citas) {
     if (c.estado === 'realizada' || c.estado === 'cancelada') continue;
     const d = daysTo(c.fecha);
     const who = doctorName(c.doctor) || c.motivo || 'Cita médica';
-    if (d === 1 && hm >= '09:00') fire(`c1:${c.id}:${c.fecha}`, '📅 Cita mañana', `${who} · ${time12(c.hora)}`);
-    if (d === 0) fire(`c0:${c.id}:${c.fecha}`, '📅 Cita hoy', `${who} · ${time12(c.hora)}`);
+    if (d === 1 && hm >= '09:00') fire(`c1:${c.id}:${c.fecha}`, 'Cita mañana', `${who} · ${time12(c.hora)}`);
+    if (d === 0) fire(`c0:${c.id}:${c.fecha}`, 'Cita hoy', `${who} · ${time12(c.hora)}`);
   }
   for (const m of db.medicamentos) {
-    if (m.activo && m.resurtir && daysTo(m.resurtir) <= 3) fire(`m:${m.id}:${m.resurtir}`, '💊 Resurtir medicamento', `${m.nombre}: ${m.resurtir === t ? 'hoy' : 'en pocos días'}`);
+    if (m.activo && m.resurtir && daysTo(m.resurtir) <= 3) fire(`m:${m.id}:${m.resurtir}`, 'Resurtir medicamento', `${m.nombre}: ${m.resurtir === t ? 'hoy' : 'en pocos días'}`);
   }
   try {
     localStorage.setItem(SEEN_KEY, JSON.stringify([...s].slice(-400)));
