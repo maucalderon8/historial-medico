@@ -1,42 +1,24 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mi Historial Médico</title>
-<meta name="theme-color" content="#0f766e">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Mi Salud">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
-<header class="topbar">
-  <h1>🩺 Mi Historial Médico</h1>
-  <button class="icon-btn" id="btnPrint" title="Imprimir resumen para el doctor">🖨️</button>
-</header>
-
-<nav class="tabs" id="tabs" role="tablist"></nav>
-
-<main id="main"></main>
-
-<section id="printArea" class="print-only"></section>
-
-<dialog id="dlg">
-  <form id="dlgForm" method="dialog">
-    <h2 id="dlgTitle"></h2>
-    <div id="dlgBody"></div>
-    <div class="dlg-actions">
-      <button type="button" class="btn ghost" id="dlgCancel">Cancelar</button>
-      <button type="submit" class="btn primary" id="dlgSave">Guardar</button>
-    </div>
-  </form>
-</dialog>
-
-<div id="toast" class="toast"></div>
-
-<script src="app.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Mi Salud</title>
+    <meta name="description" content="Mi historial médico: citas, doctores, estudios, medicamentos y más" />
+    <meta name="robots" content="noindex" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Mi Salud" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f2f1ed" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
 </html>

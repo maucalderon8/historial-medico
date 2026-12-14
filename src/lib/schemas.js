@@ -1,0 +1,423 @@
+// What each section stores (form fields) and how its records are shown.
+import { db, doctorOf, doctorName, patchItem, toast, openSheet } from './db.svelte.js';
+import { todayStr, nowTime, daysTo, rel, dateLong, dateMed, dateShort, time12, monthLabel, addDays, parseD, fmtDate } from './format.js';
+import { downloadIcs } from './ics.js';
+
+export const COLORS = ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c7)'];
+export const tintOf = (doctorId) => {
+  const d = doctorOf(doctorId);
+  return d ? COLORS[d.color ?? 0] : 'var(--muted)';
+};
+
+const CITA_ACTIVA = (c) => c.estado !== 'realizada' && c.estado !== 'cancelada';
+const EST_PEND = (e) => e.estado === 'pendiente' || e.estado === 'agendado';
+const dt = (it) => (it.fecha || '9999') + (it.hora || '');
+const join = (...xs) => xs.filter(Boolean).join(' · ');
+
+export const MEDICIONES = {
+  peso: { label: 'Peso', unit: 'kg', emoji: '⚖️' },
+  presion: { label: 'Presión arterial', unit: 'mmHg', emoji: '❤️', ph: '120/80' },
+  glucosa: { label: 'Glucosa', unit: 'mg/dL', emoji: '🩸' },
+  pulso: { label: 'Frecuencia cardiaca', unit: 'lpm', emoji: '💓' },
+  temperatura: { label: 'Temperatura', unit: '°C', emoji: '🌡️' },
+  oxigeno: { label: 'Oxigenación', unit: '%', emoji: '🫁' },
+  colesterol: { label: 'Colesterol', unit: 'mg/dL', emoji: '🧈' },
+  otro: { label: 'Otro', unit: '', emoji: '📏' }
+};
+export const medLabel = (m) => (m.tipo === 'otro' && m.nombre ? m.nombre : MEDICIONES[m.tipo]?.label || m.tipo);
+
+const ESTADO_CITA = { pendiente: ['Por confirmar', 'warn'], confirmada: ['Confirmada', 'info'], realizada: ['Realizada', 'good'], cancelada: ['Cancelada', 'bad'] };
+const ESTADO_EST = { pendiente: ['Por hacer', 'warn'], agendado: ['Agendado', 'info'], realizado: ['Esperando resultados', ''], entregado: ['Resultados listos', 'good'] };
+const TIPO_DOC = { analisis: ['🧪', 'Análisis'], receta: ['📝', 'Receta'], imagen: ['🩻', 'Imagen'], informe: ['📄', 'Informe'], factura: ['🧾', 'Factura'], otro: ['📎', 'Otro'] };
+
+export function citaIcs(c) {
+  const doc = doctorOf(c.doctor);
+  downloadIcs({
+    id: c.id,
+    title: `Cita: ${doc?.nombre || c.motivo || 'médico'}`,
+    date: c.fecha, time: c.hora, minutes: 60,
+    location: c.lugar || doc?.direccion || '',
+    notes: join(c.motivo, c.preguntas && `Preguntas:\n${c.preguntas}`),
+    alarms: [1440, 120]
+  });
+  toast('Abre el archivo para agregarlo a tu calendario');
+}
+
+export function nextDate(s, rep) {
+  const d = parseD(s);
+  if (rep === 'diario') d.setDate(d.getDate() + 1);
+  else if (rep === 'semanal') d.setDate(d.getDate() + 7);
+  else if (rep === 'mensual') d.setMonth(d.getMonth() + 1);
+  else if (rep === 'anual') d.setFullYear(d.getFullYear() + 1);
+  return fmtDate(d);
+}
+export function completeReminder(r) {
+  if (r.repetir) {
+    patchItem('recordatorios', r.id, { fecha: nextDate(r.fecha, r.repetir) });
+    toast(`Listo · siguiente: ${dateShort(nextDate(r.fecha, r.repetir))}`);
+  } else {
+    patchItem('recordatorios', r.id, { hecho: true });
+    toast('¡Hecho!', { label: 'Deshacer', run: () => patchItem('recordatorios', r.id, { hecho: false }) });
+  }
+}
+
+export function streak(h) {
+  const log = h.log || {};
+  let d = todayStr();
+  if (!log[d]) d = addDays(d, -1); // today not marked yet doesn't break the streak
+  let n = 0;
+  while (log[d]) {
+    n++;
+    d = addDays(d, -1);
+  }
+  return n;
+}
+
+/* Field: { k, label, type, req, half, ph, opts, hint }
+   types: text, textarea, date, time, number, select, seg, doctor, check, file, tel, email, color, range */
+export const SCHEMAS = {
+  citas: {
+    label: 'Citas', one: 'cita', new: 'Nueva cita', icon: 'citas', emoji: '📅',
+    fields: [
+      { k: 'doctor', label: 'Doctor', type: 'doctor' },
+      { k: 'fecha', label: 'Fecha', type: 'date', req: true, half: 1 },
+      { k: 'hora', label: 'Hora', type: 'time', half: 2 },
+      { k: 'motivo', label: 'Motivo', type: 'text', ph: 'Revisión, seguimiento, resultados…' },
+      { k: 'lugar', label: 'Lugar', type: 'text', ph: 'Consultorio, hospital, videollamada' },
+      { k: 'estado', label: 'Estado', type: 'seg', opts: [['pendiente', 'Por confirmar'], ['confirmada', 'Confirmada'], ['realizada', 'Realizada'], ['cancelada', 'Cancelada']] },
+      { k: 'preguntas', label: 'Preguntas para el doctor', type: 'textarea', ph: 'Lo que no quiero olvidar preguntar' },
+      { k: 'notas', label: 'Indicaciones / lo que me dijo', type: 'textarea', ph: 'Diagnóstico, cambios de tratamiento, próximos pasos' },
+      { k: 'costo', label: 'Costo', type: 'number', ph: '$', half: 1 },
+      { k: 'pagado', label: 'Pagado', type: 'check', half: 2 }
+    ],
+    defaults: () => ({ fecha: todayStr(), estado: 'pendiente' }),
+    filters: [
+      { id: 'prox', label: 'Próximas', fn: (c) => CITA_ACTIVA(c) && c.fecha >= todayStr() },
+      { id: 'pasadas', label: 'Pasadas', fn: (c) => !CITA_ACTIVA(c) || c.fecha < todayStr() },
+      { id: 'todas', label: 'Todas', fn: () => true }
+    ],
+    sort: (a, b, f) => (f === 'prox' ? 1 : -1) * dt(a).localeCompare(dt(b)),
+    group: (c) => monthLabel(c.fecha),
+    title: (c) => doctorName(c.doctor) || c.motivo || 'Cita',
+    row: (c) => {
+      const [st, tone] = ESTADO_CITA[c.estado] || ['', ''];
+      const late = CITA_ACTIVA(c) && c.fecha < todayStr();
+      return {
+        date: c.fecha, tint: tintOf(c.doctor),
+        title: doctorName(c.doctor) || c.motivo || 'Cita',
+        sub: join(time12(c.hora), doctorName(c.doctor) ? c.motivo : '', c.lugar),
+        side: CITA_ACTIVA(c) && !late ? rel(c.fecha) : '',
+        badge: late ? ['¿Se realizó?', 'warn'] : c.estado !== 'pendiente' || c.fecha >= todayStr() ? [st, tone] : null,
+        done: c.estado === 'cancelada'
+      };
+    },
+    detail: (c) => [
+      ['Fecha', join(dateLong(c.fecha), time12(c.hora))],
+      ['Doctor', join(doctorName(c.doctor), doctorOf(c.doctor)?.especialidad)],
+      ['Motivo', c.motivo], ['Lugar', c.lugar || doctorOf(c.doctor)?.direccion],
+      ['Estado', ESTADO_CITA[c.estado]?.[0]],
+      ['Preguntas', c.preguntas], ['Indicaciones', c.notas],
+      ['Costo', c.costo ? `$${Number(c.costo).toLocaleString('es-MX')}${c.pagado ? ' · pagado' : ' · pendiente de pago'}` : '']
+    ],
+    actions: (c) => {
+      const doc = doctorOf(c.doctor);
+      return [
+        CITA_ACTIVA(c) && { icon: 'calendar-add', label: 'A mi calendario', run: () => citaIcs(c) },
+        CITA_ACTIVA(c) && c.estado === 'pendiente' && { icon: 'check', label: 'Confirmada', run: () => patchItem('citas', c.id, { estado: 'confirmada' }) },
+        CITA_ACTIVA(c) && { icon: 'check', label: 'Ya fui', run: () => { patchItem('citas', c.id, { estado: 'realizada' }); toast('Anota lo que te dijo el doctor en "Editar"'); } },
+        doc?.telefono && { icon: 'phone', label: 'Llamar', href: `tel:${doc.telefono.replace(/\s/g, '')}` },
+        !CITA_ACTIVA(c) && { icon: 'plus', label: 'Agendar seguimiento', run: () => openSheet('citas', null, { preset: { doctor: c.doctor, lugar: c.lugar } }) }
+      ];
+    }
+  },
+
+  doctores: {
+    label: 'Doctores', one: 'doctor', new: 'Nuevo doctor', icon: 'doctores', emoji: '🩺',
+    fields: [
+      { k: 'nombre', label: 'Nombre', type: 'text', req: true, ph: 'Dra. Ana López' },
+      { k: 'especialidad', label: 'Especialidad', type: 'text', ph: 'Cardiología, endocrinología…' },
+      { k: 'color', label: 'Color (para reconocer sus citas)', type: 'color' },
+      { k: 'telefono', label: 'Teléfono', type: 'tel', half: 1 },
+      { k: 'whatsapp', label: 'WhatsApp', type: 'tel', half: 2, ph: 'Si es otro número' },
+      { k: 'email', label: 'Correo', type: 'email' },
+      { k: 'direccion', label: 'Dirección del consultorio', type: 'text' },
+      { k: 'horario', label: 'Horario de atención', type: 'text', ph: 'L–V 9 a 14 h' },
+      { k: 'asistente', label: 'Asistente / recepción', type: 'text' },
+      { k: 'notas', label: 'Notas', type: 'textarea' }
+    ],
+    defaults: () => ({ color: db.doctores.length % 8 }),
+    sort: (a, b) => a.nombre.localeCompare(b.nombre),
+    title: (d) => d.nombre,
+    row: (d) => {
+      const next = db.citas.filter((c) => c.doctor === d.id && CITA_ACTIVA(c) && c.fecha >= todayStr()).sort((a, b) => dt(a).localeCompare(dt(b)))[0];
+      const pend = db.estudios.filter((e) => e.doctor === d.id && EST_PEND(e)).length;
+      return {
+        initials: d.nombre.replace(/^(dra?\.?\s+)/i, '').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase(),
+        tint: COLORS[d.color ?? 0],
+        title: d.nombre,
+        sub: join(d.especialidad, pend && `${pend} estudio${pend > 1 ? 's' : ''} pendiente${pend > 1 ? 's' : ''}`),
+        side: next ? dateShort(next.fecha) : '',
+        sideSub: next ? 'próxima cita' : 'sin cita'
+      };
+    },
+    detail: (d) => [
+      ['Especialidad', d.especialidad], ['Teléfono', d.telefono], ['WhatsApp', d.whatsapp], ['Correo', d.email],
+      ['Consultorio', d.direccion], ['Horario', d.horario], ['Asistente', d.asistente], ['Notas', d.notas]
+    ],
+    actions: (d) => [
+      { icon: 'plus', label: 'Agendar cita', run: () => openSheet('citas', null, { preset: { doctor: d.id, lugar: d.direccion || '' } }) },
+      d.telefono && { icon: 'phone', label: 'Llamar', href: `tel:${d.telefono.replace(/\s/g, '')}` },
+      (d.whatsapp || d.telefono) && { icon: 'chat', label: 'WhatsApp', href: `https://wa.me/${((d.whatsapp || d.telefono).replace(/\D/g, '').length === 10 ? '52' : '') + (d.whatsapp || d.telefono).replace(/\D/g, '')}` },
+      d.email && { icon: 'mail', label: 'Correo', href: `mailto:${d.email}` },
+      d.direccion && { icon: 'map', label: 'Cómo llegar', href: `https://maps.google.com/?q=${encodeURIComponent(d.direccion)}` },
+      { icon: 'flask', label: 'Pedir estudio', run: () => openSheet('estudios', null, { preset: { doctor: d.id } }) }
+    ]
+  },
+
+  estudios: {
+    label: 'Estudios', one: 'estudio', new: 'Nuevo estudio', icon: 'estudios', emoji: '🧪',
+    fields: [
+      { k: 'nombre', label: 'Estudio', type: 'text', req: true, ph: 'Química sanguínea, ultrasonido…' },
+      { k: 'doctor', label: 'Lo pidió', type: 'doctor' },
+      { k: 'estado', label: 'Estado', type: 'seg', opts: [['pendiente', 'Por hacer'], ['agendado', 'Agendado'], ['realizado', 'Hecho'], ['entregado', 'Resultados']] },
+      { k: 'limite', label: 'Hacerlo antes de', type: 'date', half: 1 },
+      { k: 'fecha', label: 'Fecha agendada / hecha', type: 'date', half: 2 },
+      { k: 'hora', label: 'Hora', type: 'time', half: 1 },
+      { k: 'laboratorio', label: 'Laboratorio', type: 'text', half: 2 },
+      { k: 'preparacion', label: 'Preparación', type: 'text', ph: 'Ayuno de 8 h, vejiga llena…' },
+      { k: 'resultados', label: 'Resultados / valores importantes', type: 'textarea' },
+      { k: 'file', label: 'Resultado (PDF o foto)', type: 'file' }
+    ],
+    defaults: () => ({ estado: 'pendiente' }),
+    filters: [
+      { id: 'pend', label: 'Pendientes', fn: EST_PEND },
+      { id: 'hechos', label: 'Hechos', fn: (e) => !EST_PEND(e) },
+      { id: 'todos', label: 'Todos', fn: () => true }
+    ],
+    sort: (a, b) => (a.estado === 'agendado' ? a.fecha : a.limite || a.fecha || '9999').localeCompare(b.estado === 'agendado' ? b.fecha : b.limite || b.fecha || '9999'),
+    title: (e) => e.nombre,
+    row: (e) => {
+      const late = EST_PEND(e) && e.limite && daysTo(e.limite) < 0;
+      const [st, tone] = ESTADO_EST[e.estado] || ['', ''];
+      return {
+        emoji: '🧪', tint: tintOf(e.doctor),
+        title: e.nombre,
+        sub: join(doctorName(e.doctor), e.estado === 'agendado' && e.fecha ? `${dateMed(e.fecha)} ${time12(e.hora)}` : e.limite && EST_PEND(e) ? `antes del ${dateShort(e.limite)}` : e.fecha ? dateShort(e.fecha) : '', e.preparacion && `⚠️ ${e.preparacion}`),
+        badge: late ? ['Vencido', 'bad'] : [st, tone],
+        clip: !!e.fileId
+      };
+    },
+    detail: (e) => [
+      ['Pedido por', doctorName(e.doctor)], ['Estado', ESTADO_EST[e.estado]?.[0]],
+      ['Hacerlo antes de', e.limite && `${dateLong(e.limite)} (${rel(e.limite)})`],
+      ['Fecha', join(dateLong(e.fecha), time12(e.hora))], ['Laboratorio', e.laboratorio],
+      ['Preparación', e.preparacion], ['Resultados', e.resultados]
+    ],
+    actions: (e) => [
+      e.estado === 'pendiente' && { icon: 'calendar', label: 'Ya lo agendé', run: () => openSheet('estudios', e, { preset: { estado: 'agendado' } }) },
+      e.estado === 'agendado' && e.fecha && { icon: 'calendar-add', label: 'A mi calendario', run: () => downloadIcs({ id: e.id, title: `Estudio: ${e.nombre}`, date: e.fecha, time: e.hora, location: e.laboratorio, notes: e.preparacion ? `Preparación: ${e.preparacion}` : '', alarms: [1440, 60] }) },
+      EST_PEND(e) && { icon: 'check', label: 'Ya me lo hice', run: () => patchItem('estudios', e.id, { estado: 'realizado', fecha: e.fecha || todayStr() }) },
+      e.estado === 'realizado' && { icon: 'file', label: 'Subir resultados', run: () => openSheet('estudios', e, { preset: { estado: 'entregado' } }) }
+    ]
+  },
+
+  medicamentos: {
+    label: 'Medicinas', one: 'medicamento', new: 'Nuevo medicamento', icon: 'medicamentos', emoji: '💊',
+    fields: [
+      { k: 'nombre', label: 'Medicamento', type: 'text', req: true, ph: 'Metformina' },
+      { k: 'dosis', label: 'Dosis', type: 'text', half: 1, ph: '500 mg · 1 tableta' },
+      { k: 'frecuencia', label: 'Frecuencia', type: 'text', half: 2, ph: 'Cada 12 h' },
+      { k: 'horario', label: 'Horarios', type: 'text', ph: '8:00 y 20:00 con alimentos' },
+      { k: 'para', label: 'Para qué es', type: 'text' },
+      { k: 'doctor', label: 'Recetado por', type: 'doctor' },
+      { k: 'inicio', label: 'Inicio', type: 'date', half: 1 },
+      { k: 'fin', label: 'Termina', type: 'date', half: 2, hint: 'Vacío si es permanente' },
+      { k: 'resurtir', label: 'Resurtir / comprar antes de', type: 'date' },
+      { k: 'activo', label: 'Lo estoy tomando', type: 'check' },
+      { k: 'notas', label: 'Indicaciones', type: 'textarea', ph: 'No mezclar con…, efectos secundarios' },
+      { k: 'file', label: 'Foto o PDF de la receta', type: 'file' }
+    ],
+    defaults: () => ({ activo: true, inicio: todayStr() }),
+    filters: [
+      { id: 'activos', label: 'Tomando', fn: (m) => m.activo && !(m.fin && m.fin < todayStr()) },
+      { id: 'todos', label: 'Todos', fn: () => true }
+    ],
+    sort: (a, b) => (b.activo ? 1 : 0) - (a.activo ? 1 : 0) || a.nombre.localeCompare(b.nombre),
+    title: (m) => m.nombre,
+    row: (m) => {
+      const r = daysTo(m.resurtir);
+      const ended = m.fin && m.fin < todayStr();
+      return {
+        emoji: '💊', tint: tintOf(m.doctor),
+        title: m.nombre,
+        sub: join(m.dosis, m.frecuencia, m.horario),
+        badge: !m.activo || ended ? ['Suspendido', ''] : m.resurtir && r <= 5 ? [r < 0 ? 'Resurtir ya' : `Resurtir ${rel(m.resurtir)}`, r < 0 ? 'bad' : 'warn'] : null,
+        done: !m.activo || ended,
+        clip: !!m.fileId
+      };
+    },
+    detail: (m) => [
+      ['Dosis', m.dosis], ['Frecuencia', m.frecuencia], ['Horarios', m.horario], ['Para', m.para],
+      ['Recetó', doctorName(m.doctor)], ['Desde', dateLong(m.inicio)], ['Hasta', m.fin ? dateLong(m.fin) : m.activo ? 'Permanente' : ''],
+      ['Resurtir', m.resurtir && `${dateLong(m.resurtir)} (${rel(m.resurtir)})`], ['Indicaciones', m.notas]
+    ],
+    actions: (m) => [
+      m.activo && { icon: 'check', label: 'Ya lo resurtí', run: () => openSheet('medicamentos', m, { preset: { resurtir: addDays(todayStr(), 30) } }) },
+      m.activo && { icon: 'x', label: 'Lo suspendí', run: () => patchItem('medicamentos', m.id, { activo: false, fin: m.fin || todayStr() }) },
+      !m.activo && { icon: 'check', label: 'Lo volví a tomar', run: () => patchItem('medicamentos', m.id, { activo: true, fin: '' }) }
+    ]
+  },
+
+  archivos: {
+    label: 'Documentos', one: 'documento', new: 'Nuevo documento', icon: 'archivos', emoji: '📁',
+    fields: [
+      { k: 'file', label: 'Archivo (PDF o foto)', type: 'file' },
+      { k: 'titulo', label: 'Título', type: 'text', req: true, ph: 'Biometría hemática, receta Dra. López…' },
+      { k: 'tipo', label: 'Tipo', type: 'select', opts: Object.entries(TIPO_DOC).map(([k, [e, l]]) => [k, `${e} ${l}`]) },
+      { k: 'fecha', label: 'Fecha', type: 'date', half: 1 },
+      { k: 'doctor', label: 'Doctor', type: 'doctor', half: 2 },
+      { k: 'notas', label: 'Notas', type: 'textarea' }
+    ],
+    defaults: () => ({ fecha: todayStr(), tipo: 'analisis' }),
+    filters: [
+      { id: 'todos', label: 'Todos', fn: () => true },
+      { id: 'analisis', label: 'Análisis', fn: (a) => a.tipo === 'analisis' },
+      { id: 'receta', label: 'Recetas', fn: (a) => a.tipo === 'receta' },
+      { id: 'otros', label: 'Otros', fn: (a) => a.tipo !== 'analisis' && a.tipo !== 'receta' }
+    ],
+    sort: (a, b) => (b.fecha || '').localeCompare(a.fecha || ''),
+    group: (a) => (a.fecha ? a.fecha.slice(0, 4) : 'Sin fecha'),
+    title: (a) => a.titulo,
+    row: (a) => ({
+      emoji: TIPO_DOC[a.tipo]?.[0] || '📎', tint: tintOf(a.doctor),
+      title: a.titulo,
+      sub: join(TIPO_DOC[a.tipo]?.[1], dateShort(a.fecha), doctorName(a.doctor)),
+      clip: !!a.fileId
+    }),
+    detail: (a) => [['Tipo', TIPO_DOC[a.tipo]?.[1]], ['Fecha', dateLong(a.fecha)], ['Doctor', doctorName(a.doctor)], ['Notas', a.notas]],
+    actions: () => []
+  },
+
+  recordatorios: {
+    label: 'Recordatorios', one: 'recordatorio', new: 'Nuevo recordatorio', icon: 'recordatorios', emoji: '🔔',
+    fields: [
+      { k: 'titulo', label: '¿Qué hay que recordar?', type: 'text', req: true, ph: 'Llamar para agendar, recoger resultados…' },
+      { k: 'fecha', label: 'Fecha', type: 'date', req: true, half: 1 },
+      { k: 'hora', label: 'Hora', type: 'time', half: 2 },
+      { k: 'repetir', label: 'Repetir', type: 'seg', opts: [['', 'No'], ['diario', 'Diario'], ['semanal', 'Semanal'], ['mensual', 'Mensual']] },
+      { k: 'notas', label: 'Notas', type: 'textarea' }
+    ],
+    defaults: () => ({ fecha: todayStr(), repetir: '' }),
+    filters: [
+      { id: 'pend', label: 'Pendientes', fn: (r) => !r.hecho },
+      { id: 'hechos', label: 'Hechos', fn: (r) => !!r.hecho }
+    ],
+    sort: (a, b) => dt(a).localeCompare(dt(b)),
+    title: (r) => r.titulo,
+    row: (r) => {
+      const n = daysTo(r.fecha);
+      return {
+        check: true, checked: !!r.hecho,
+        title: r.titulo,
+        sub: join(dateMed(r.fecha), time12(r.hora), r.repetir && `🔁 ${r.repetir}`),
+        badge: !r.hecho && n <= 0 ? [n < 0 ? 'Atrasado' : 'Hoy', n < 0 ? 'bad' : 'warn'] : null,
+        side: !r.hecho && n > 0 ? rel(r.fecha) : '',
+        done: r.hecho
+      };
+    },
+    detail: (r) => [['Cuándo', join(dateLong(r.fecha), time12(r.hora))], ['Se repite', r.repetir], ['Notas', r.notas]],
+    actions: (r) => [
+      !r.hecho && { icon: 'check', label: r.repetir ? 'Hecho (siguiente)' : 'Hecho', run: () => completeReminder(r) },
+      { icon: 'calendar-add', label: 'A mi calendario', run: () => downloadIcs({ id: r.id, title: r.titulo, date: r.fecha, time: r.hora, minutes: 15, notes: r.notas, repeat: r.repetir, alarms: [0] }) }
+    ]
+  },
+
+  habitos: {
+    label: 'Hábitos', one: 'hábito', new: 'Nuevo hábito', icon: 'habitos', emoji: '🌱',
+    fields: [
+      { k: 'nombre', label: 'Hábito', type: 'text', req: true, ph: 'Caminar 30 min, tomar 2 L de agua…' },
+      { k: 'emoji', label: 'Emoji', type: 'text', ph: '🚶', half: 1 },
+      { k: 'momento', label: 'Momento', type: 'select', half: 2, opts: [['', 'Cualquiera'], ['mañana', 'Mañana'], ['tarde', 'Tarde'], ['noche', 'Noche']] },
+      { k: 'notas', label: 'Por qué lo hago', type: 'textarea' }
+    ],
+    defaults: () => ({ emoji: '✨' }),
+    sort: (a, b) => a.nombre.localeCompare(b.nombre),
+    title: (h) => h.nombre
+  },
+
+  mediciones: {
+    label: 'Mediciones', one: 'medición', new: 'Nueva medición', icon: 'mediciones', emoji: '📈',
+    fields: [
+      { k: 'tipo', label: 'Tipo', type: 'select', opts: Object.entries(MEDICIONES).map(([k, v]) => [k, `${v.emoji} ${v.label}${v.unit ? ` (${v.unit})` : ''}`]) },
+      { k: 'valor', label: 'Valor', type: 'text', req: true, ph: 'Ej. 72.5 o 120/80', half: 1, numeric: true },
+      { k: 'nombre', label: 'Nombre (si es "Otro")', type: 'text', half: 2 },
+      { k: 'fecha', label: 'Fecha', type: 'date', half: 1 },
+      { k: 'hora', label: 'Hora', type: 'time', half: 2 },
+      { k: 'notas', label: 'Notas', type: 'text', ph: 'En ayunas, después de comer…' }
+    ],
+    defaults: () => ({ tipo: 'peso', fecha: todayStr(), hora: nowTime() }),
+    sort: (a, b) => dt(b).localeCompare(dt(a)),
+    title: (m) => `${medLabel(m)}: ${m.valor}`,
+    row: (m) => ({
+      emoji: MEDICIONES[m.tipo]?.emoji || '📏', tint: 'var(--c0)',
+      title: medLabel(m), sub: join(dateMed(m.fecha), time12(m.hora), m.notas),
+      side: `${m.valor} ${MEDICIONES[m.tipo]?.unit || ''}`.trim()
+    }),
+    detail: (m) => [['Valor', `${m.valor} ${MEDICIONES[m.tipo]?.unit || ''}`], ['Fecha', join(dateLong(m.fecha), time12(m.hora))], ['Notas', m.notas]],
+    actions: () => []
+  },
+
+  sintomas: {
+    label: 'Síntomas', one: 'síntoma', new: 'Anotar síntoma', icon: 'sintomas', emoji: '📝',
+    fields: [
+      { k: 'sintoma', label: '¿Qué sentiste?', type: 'text', req: true, ph: 'Dolor de cabeza, mareo…' },
+      { k: 'intensidad', label: 'Intensidad', type: 'range' },
+      { k: 'fecha', label: 'Fecha', type: 'date', half: 1 },
+      { k: 'hora', label: 'Hora', type: 'time', half: 2 },
+      { k: 'duracion', label: 'Duración', type: 'text', ph: '2 horas', half: 1 },
+      { k: 'detonante', label: 'Posible causa', type: 'text', half: 2 },
+      { k: 'notas', label: 'Notas (qué tomaste, cómo te sentiste)', type: 'textarea' }
+    ],
+    defaults: () => ({ fecha: todayStr(), hora: nowTime(), intensidad: 5 }),
+    sort: (a, b) => dt(b).localeCompare(dt(a)),
+    group: (s) => monthLabel(s.fecha),
+    title: (s) => s.sintoma,
+    row: (s) => {
+      const n = Number(s.intensidad) || 0;
+      return {
+        emoji: n >= 7 ? '🔴' : n >= 4 ? '🟠' : '🟢', tint: n >= 7 ? 'var(--bad)' : n >= 4 ? 'var(--warn)' : 'var(--good)',
+        title: s.sintoma, sub: join(dateMed(s.fecha), time12(s.hora), s.duracion),
+        side: `${n}/10`
+      };
+    },
+    detail: (s) => [['Intensidad', `${s.intensidad}/10`], ['Cuándo', join(dateLong(s.fecha), time12(s.hora))], ['Duración', s.duracion], ['Posible causa', s.detonante], ['Notas', s.notas]],
+    actions: () => []
+  }
+};
+
+export const PERFIL_FIELDS = [
+  { k: 'nombre', label: 'Nombre completo', type: 'text' },
+  { k: 'nacimiento', label: 'Fecha de nacimiento', type: 'date', half: 1 },
+  { k: 'sangre', label: 'Tipo de sangre', type: 'select', half: 2, opts: [['', '—'], ...['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((x) => [x, x])] },
+  { k: 'estatura', label: 'Estatura (cm)', type: 'number', half: 1 },
+  { k: 'curp', label: 'CURP / NSS', type: 'text', half: 2 },
+  { k: 'alergias', label: 'Alergias', type: 'textarea', ph: 'Medicamentos, alimentos, látex… (o "Ninguna")' },
+  { k: 'condiciones', label: 'Enfermedades o condiciones', type: 'textarea' },
+  { k: 'cirugias', label: 'Cirugías y hospitalizaciones', type: 'textarea' },
+  { k: 'familiares', label: 'Antecedentes familiares', type: 'textarea', ph: 'Diabetes (papá), hipertensión (mamá)…' },
+  { k: 'vacunas', label: 'Vacunas', type: 'textarea', ph: 'Influenza 2026, tétanos 2024…' },
+  { k: 'seguro', label: 'Seguro médico', type: 'textarea', ph: 'Aseguradora, póliza, teléfono de siniestros' },
+  { k: 'emergencia', label: 'Contacto de emergencia', type: 'textarea', ph: 'Nombre, parentesco, teléfono' }
+];
+
+/** Everything coming up, merged in one agenda (citas, estudios agendados, recordatorios). */
+export function agenda(days = 14) {
+  const t = todayStr();
+  const until = addDays(t, days);
+  const out = [];
+  for (const c of db.citas) if (CITA_ACTIVA(c) && c.fecha >= t && c.fecha <= until) out.push({ kind: 'citas', it: c, date: c.fecha, time: c.hora, emoji: '🩺', title: doctorName(c.doctor) || c.motivo || 'Cita', sub: join(doctorOf(c.doctor)?.especialidad, c.motivo), tint: tintOf(c.doctor) });
+  for (const e of db.estudios) if (e.estado === 'agendado' && e.fecha && e.fecha >= t && e.fecha <= until) out.push({ kind: 'estudios', it: e, date: e.fecha, time: e.hora, emoji: '🧪', title: e.nombre, sub: join(e.laboratorio, e.preparacion && `⚠️ ${e.preparacion}`), tint: tintOf(e.doctor) });
+  for (const r of db.recordatorios) if (!r.hecho && r.fecha <= until) out.push({ kind: 'recordatorios', it: r, date: r.fecha < t ? t : r.fecha, time: r.hora, emoji: '🔔', title: r.titulo, sub: r.fecha < t ? 'atrasado' : r.notas, tint: 'var(--c3)', late: r.fecha < t });
+  return out.sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+}
+export { CITA_ACTIVA, EST_PEND };

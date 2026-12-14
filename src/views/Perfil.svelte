@@ -1,0 +1,87 @@
+<script>
+  import { db, openSheet } from '../lib/db.svelte.js';
+  import { PERFIL_FIELDS } from '../lib/schemas.js';
+  import { dateLong, age } from '../lib/format.js';
+  import Icon from '../components/Icon.svelte';
+
+  const p = $derived(db.perfil);
+  const filled = $derived(PERFIL_FIELDS.filter((f) => p[f.k]));
+  const key = $derived([
+    ['🩸', 'Sangre', p.sangre],
+    ['🎂', 'Edad', p.nacimiento ? `${age(p.nacimiento)} años` : ''],
+    ['📏', 'Estatura', p.estatura ? `${p.estatura} cm` : '']
+  ].filter(([, , v]) => v));
+  const rest = $derived(filled.filter((f) => !['nombre', 'sangre', 'estatura', 'alergias', 'emergencia'].includes(f.k)));
+</script>
+
+<div class="dash-grid">
+  <div class="col">
+    <div class="card id">
+      <span class="av">{(p.nombre || '?').split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>
+      <div class="nm">
+        <h2>{p.nombre || 'Tu nombre'}</h2>
+        {#if p.nacimiento}<span class="sub">{dateLong(p.nacimiento)}</span>{/if}
+      </div>
+      <button class="pill" onclick={() => openSheet('perfil')}><Icon name="edit" size={16} />Editar</button>
+    </div>
+
+    {#if key.length}
+      <div class="keys">
+        {#each key as [e, l, v]}<div class="card k"><span>{e}</span><b>{v}</b><small>{l}</small></div>{/each}
+      </div>
+    {/if}
+
+    <div class="card alert" class:emptyish={!p.alergias}>
+      <span class="eyebrow">⚠️ Alergias</span>
+      <p>{p.alergias || 'Sin registrar. Es lo primero que te preguntará cualquier doctor.'}</p>
+    </div>
+    <div class="card">
+      <span class="eyebrow">🆘 Contacto de emergencia</span>
+      <p>{p.emergencia || 'Sin registrar'}</p>
+    </div>
+  </div>
+
+  <div class="col">
+    {#if rest.length}
+      <dl class="card">
+        {#each rest as f (f.k)}<div><dt>{f.label}</dt><dd>{f.k === 'nacimiento' ? dateLong(p[f.k]) : p[f.k]}</dd></div>{/each}
+      </dl>
+    {:else}
+      <div class="card hint">
+        <p>Completa tu ficha: condiciones, cirugías, antecedentes familiares, vacunas y seguro médico. Así tendrás todo a la mano en una emergencia o con un doctor nuevo.</p>
+        <button class="pill dark" onclick={() => openSheet('perfil')}><Icon name="edit" size={16} />Completar ficha</button>
+      </div>
+    {/if}
+
+    <button class="card resumen" onclick={() => openSheet('resumen')}>
+      <Icon name="print" size={22} />
+      <span><b>Resumen para el doctor</b><small>Tu ficha, medicamentos, estudios y últimas mediciones en una hoja para imprimir o mandar en PDF.</small></span>
+      <Icon name="right" size={18} />
+    </button>
+  </div>
+</div>
+
+<style>
+  .id { display: flex; align-items: center; gap: 14px; }
+  .av { width: 58px; height: 58px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: 20px; font-weight: 700; flex: none; }
+  .nm { flex: 1; min-width: 0; }
+  .nm h2 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+  .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+  .k { margin: 0 !important; padding: 14px; display: flex; flex-direction: column; }
+  .k span { font-size: 20px; }
+  .k b { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  .k small { font-size: 12px; color: var(--muted); }
+  .card p { margin-top: 6px; white-space: pre-wrap; font-size: 15.5px; }
+  .alert { background: color-mix(in srgb, var(--bad) 9%, var(--card)); }
+  .alert p { font-weight: 600; }
+  .alert.emptyish p { font-weight: 400; color: var(--muted); }
+  dl { margin: 0; padding: 4px 18px !important; }
+  dl div { padding: 12px 0; }
+  dl div + div { box-shadow: inset 0 1px 0 var(--line); }
+  dt { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  dd { margin: 3px 0 0; white-space: pre-wrap; }
+  .hint p { margin: 0 0 14px; color: var(--ink-2); }
+  .resumen { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; }
+  .resumen span { flex: 1; display: flex; flex-direction: column; }
+  .resumen small { color: var(--muted); font-size: 13px; }
+</style>

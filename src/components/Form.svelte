@@ -1,0 +1,128 @@
+<script>
+  // Generic form built from a field list (see lib/schemas.js).
+  import { db } from '../lib/db.svelte.js';
+  import { COLORS } from '../lib/schemas.js';
+
+  let { fields, values = {}, onsave, ondelete = null, saveLabel = 'Guardar' } = $props();
+
+  let v = $state({ ...values });
+  let file = $state(null);
+  let busy = $state(false);
+
+  // Fields marked half: 1 and half: 2 sit side by side.
+  const rows = $derived.by(() => {
+    const out = [];
+    for (let i = 0; i < fields.length; i++) {
+      const f = fields[i];
+      if (f.half === 1 && fields[i + 1]?.half === 2) out.push([f, fields[++i]]);
+      else out.push([f]);
+    }
+    return out;
+  });
+
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    busy = true;
+    try {
+      await onsave({ ...v }, file);
+    } finally {
+      busy = false;
+    }
+  }
+  const pickFile = (e) => {
+    file = e.currentTarget.files?.[0] || null;
+    // A document's title can come from the file name.
+    if (file && fields.some((f) => f.k === 'titulo') && !v.titulo) v.titulo = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+  };
+</script>
+
+<form onsubmit={submit}>
+  {#each rows as row}
+    <div class:row2={row.length > 1}>
+      {#each row as f (f.k)}
+        {#if f.type === 'check'}
+          <label class="field check">
+            <input type="checkbox" bind:checked={v[f.k]} />
+            <span>{f.label}</span>
+          </label>
+        {:else}
+          <label class="field">
+            <span class="label">{f.label}{#if f.req}<i> *</i>{/if}</span>
+            {#if f.type === 'textarea'}
+              <textarea class="input" bind:value={v[f.k]} placeholder={f.ph}></textarea>
+            {:else if f.type === 'select'}
+              <select class="input" bind:value={v[f.k]}>
+                {#each f.opts as [k, l]}<option value={k}>{l}</option>{/each}
+              </select>
+            {:else if f.type === 'doctor'}
+              <select class="input" bind:value={v[f.k]}>
+                <option value="">— Sin doctor —</option>
+                {#each db.doctores as d (d.id)}<option value={d.id}>{d.nombre}{d.especialidad ? ` · ${d.especialidad}` : ''}</option>{/each}
+              </select>
+              {#if !db.doctores.length}<small class="hint">Agrega a tus doctores en la sección Doctores para elegirlos aquí.</small>{/if}
+            {:else if f.type === 'seg'}
+              <div class="seg">
+                {#each f.opts as [k, l]}<button type="button" class:on={(v[f.k] ?? '') === k} onclick={() => (v[f.k] = k)}>{l}</button>{/each}
+              </div>
+            {:else if f.type === 'color'}
+              <div class="colors">
+                {#each COLORS as c, i}
+                  <button type="button" class:on={(v[f.k] ?? 0) === i} style:--c={c} onclick={() => (v[f.k] = i)} aria-label="Color {i + 1}"></button>
+                {/each}
+              </div>
+            {:else if f.type === 'range'}
+              <div class="range">
+                <input type="range" min="1" max="10" bind:value={v[f.k]} />
+                <b class="num">{v[f.k]}<small>/10</small></b>
+              </div>
+            {:else if f.type === 'file'}
+              <span class="file">
+                <span class="pick">{file ? '📎 ' + file.name : v.fileName ? '📎 ' + v.fileName : 'Elegir PDF o foto'}</span>
+                {#if file || v.fileName}<small>Toca para cambiarlo</small>{/if}
+                <input type="file" accept="image/*,application/pdf" onchange={pickFile} />
+              </span>
+            {:else}
+              <input
+                class="input"
+                type={f.type}
+                inputmode={f.numeric ? 'decimal' : undefined}
+                bind:value={v[f.k]}
+                placeholder={f.ph}
+                required={f.req}
+                step={f.type === 'number' ? 'any' : undefined}
+              />
+            {/if}
+            {#if f.hint}<small class="hint">{f.hint}</small>{/if}
+          </label>
+        {/if}
+      {/each}
+    </div>
+  {/each}
+
+  <div class="save-bar">
+    <button class="btn primary" disabled={busy}>{busy ? 'Guardando…' : saveLabel}</button>
+  </div>
+  {#if ondelete}<button type="button" class="btn danger del" onclick={ondelete}>Eliminar</button>{/if}
+</form>
+
+<style>
+  .label i { color: var(--bad-ink); font-style: normal; }
+  .hint { display: block; font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
+  .check { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 14px; margin-top: 18px; border-radius: var(--r-sm); background: var(--card-2); font-weight: 600; font-size: 15px; cursor: pointer; }
+  .row2 .check { margin-top: 44px; }
+  .check input { width: 22px; height: 22px; accent-color: var(--ink); }
+  .seg { grid-auto-columns: minmax(0, 1fr); }
+  .seg button { font-size: 13px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .colors { display: flex; gap: 10px; flex-wrap: wrap; }
+  .colors button { width: 34px; height: 34px; border-radius: 50%; background: var(--c); transition: transform .12s var(--ease); }
+  .colors button.on { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--c); transform: scale(1.05); }
+  .range { display: flex; align-items: center; gap: 14px; }
+  .range input { flex: 1; accent-color: var(--ink); height: 32px; }
+  .range b { font-size: 22px; min-width: 52px; text-align: right; }
+  .range small { font-size: 13px; color: var(--muted); }
+  .file { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 64px; padding: 10px 14px; border-radius: var(--r-sm); border: 1.5px dashed var(--base); background: var(--card-2); cursor: pointer; }
+  .file .pick { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file small { color: var(--muted); font-size: 12px; }
+  .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+</style>
