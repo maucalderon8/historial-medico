@@ -1,7 +1,7 @@
 <script>
   // Printable summary to take to a consultation.
   import { db, doctorName } from '../lib/db.svelte.js';
-  import { PERFIL_FIELDS, MEDICIONES, medLabel } from '../lib/schemas.js';
+  import { PERFIL_FIELDS, MEDICIONES, medLabel, tomaText } from '../lib/schemas.js';
   import { todayStr, dateLong, dateShort, age } from '../lib/format.js';
   import Icon from './Icon.svelte';
 
@@ -25,7 +25,7 @@
   </section>
 
   <section><h2>Medicamentos actuales</h2>
-    {#if meds.length}<table><tbody><tr><th>Medicamento</th><th>Dosis</th><th>Frecuencia</th><th>Recetó</th></tr>{#each meds as m}<tr><td>{m.nombre}</td><td>{m.dosis}</td><td>{m.frecuencia}</td><td>{doctorName(m.doctor)}</td></tr>{/each}</tbody></table>{:else}<p class="none">Ninguno</p>{/if}
+    {#if meds.length}<table><tbody><tr><th>Medicamento</th><th>Dosis</th><th>Toma</th><th>Recetó</th></tr>{#each meds as m}<tr><td>{m.nombre}</td><td>{m.dosis}</td><td>{tomaText(m)}</td><td>{doctorName(m.doctor)}</td></tr>{/each}</tbody></table>{:else}<p class="none">Ninguno</p>{/if}
   </section>
 
 

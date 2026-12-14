@@ -52,6 +52,17 @@ const ESTADO_CITA = { pendiente: ['Confirmada', 'info'], confirmada: ['Confirmad
 const ESTADO_EST = { pendiente: ['Agendado', 'info'], agendado: ['Agendado', 'info'], realizado: ['Hecho', 'good'], entregado: ['Hecho', 'good'] };
 const DOC_ESTUDIO = ['analisis', 'imagen', 'informe'];
 const docFecha = (a) => (a._kind === 'medicamentos' ? a.inicio : a.fecha) || '';
+// Medicinas: "hora de inicio" + "repetir cada N horas".
+const CADA_OPTS = [['', 'Sin repetir'], ['4', 'Cada 4 horas'], ['6', 'Cada 6 horas'], ['8', 'Cada 8 horas'], ['12', 'Cada 12 horas'], ['24', 'Cada 24 horas'], ['48', 'Cada 48 horas'], ['72', 'Cada 72 horas']];
+export const cadaLabel = (c) => (c ? CADA_OPTS.find(([k]) => k === String(c))?.[1] || `Cada ${c} horas` : '');
+// The day's doses, starting at the first time (only when it repeats more than once a day).
+export const horasDe = (m) => {
+  if (!m.hora || !(+m.cada > 0) || +m.cada >= 24) return [];
+  const [h, mi] = m.hora.split(':').map(Number);
+  return Array.from({ length: Math.floor(24 / m.cada) }, (_, i) => `${String((h + i * m.cada) % 24).padStart(2, '0')}:${String(mi).padStart(2, '0')}`);
+};
+export const tomaText = (m) =>
+  m.hora || m.cada ? join(cadaLabel(m.cada), m.hora && (m.cada ? `desde ${time12(m.hora)}` : time12(m.hora))) : join(m.frecuencia, m.horario);
 const TIPO_DOC = { analisis: ['flask', 'Análisis'], receta: ['receta', 'Receta'], imagen: ['scan', 'Imagen'], informe: ['file-text', 'Informe'], factura: ['receipt', 'Factura'], otro: ['clip', 'Otro'] };
 
 export function citaIcs(c) {
@@ -255,9 +266,9 @@ export const SCHEMAS = {
     label: 'Medicinas', one: 'medicamento', new: 'Nuevo medicamento', icon: 'medicamentos',
     fields: [
       { k: 'nombre', label: 'Medicamento', type: 'text', req: true, ph: 'Metformina' },
-      { k: 'dosis', label: 'Dosis', type: 'text', half: 1, ph: '500 mg · 1 tableta' },
-      { k: 'frecuencia', label: 'Frecuencia', type: 'text', half: 2, ph: 'Cada 12 h' },
-      { k: 'horario', label: 'Horarios', type: 'text', ph: '8:00 y 20:00 con alimentos' },
+      { k: 'dosis', label: 'Dosis', type: 'text', ph: '500 mg · 1 tableta' },
+      { k: 'hora', label: 'Hora de inicio', type: 'time', half: 1 },
+      { k: 'cada', label: 'Repetir cada', type: 'select', half: 2, opts: CADA_OPTS },
       { k: 'doctor', label: 'Recetado por', type: 'doctor' },
       { k: 'inicio', label: 'Inicio', type: 'date', half: 1 },
       { k: 'fin', label: 'Termina', type: 'date', half: 2, hint: 'Vacío si es permanente' },
@@ -265,7 +276,9 @@ export const SCHEMAS = {
       { k: 'notas', label: 'Indicaciones', type: 'textarea', ph: 'No mezclar con…, efectos secundarios' },
       { k: 'file', label: 'Foto o PDF de la receta', type: 'file' }
     ],
-    defaults: () => ({ activo: true, inicio: todayStr() }),
+    defaults: () => ({ activo: true, inicio: todayStr(), cada: '' }),
+    // Old records had free text "Cada 12 h"; take the hours from it when possible.
+    load: (m) => ({ ...m, cada: m.cada ?? (/(\d+)\s*h/i.exec(m.frecuencia || '')?.[1] || '') }),
     filters: [
       { id: 'activos', label: 'Tomando', fn: (m) => m.activo && !(m.fin && m.fin < todayStr()) },
       { id: 'todos', label: 'Todos', fn: () => true }
@@ -277,14 +290,14 @@ export const SCHEMAS = {
       return {
         icon: 'medicamentos', tint: tintOf(m.doctor),
         title: m.nombre,
-        sub: join(m.dosis, m.frecuencia, m.horario),
+        sub: join(m.dosis, tomaText(m)),
         badge: !m.activo || ended ? ['Suspendido', ''] : null,
         done: !m.activo || ended,
         clip: !!m.fileId
       };
     },
     detail: (m) => [
-      ['Dosis', m.dosis], ['Frecuencia', m.frecuencia], ['Horarios', m.horario],
+      ['Dosis', m.dosis], ['Hora de inicio', time12(m.hora)], ['Repetir', cadaLabel(m.cada) || (!m.hora && m.frecuencia)], ['Horarios', horasDe(m).map(time12).join(', ') || (!m.hora && m.horario)],
       ['Recetó', doctorName(m.doctor)], ['Desde', dateLong(m.inicio)], ['Hasta', m.fin ? dateLong(m.fin) : m.activo ? 'Permanente' : ''],
       ['Indicaciones', m.notas]
     ],
