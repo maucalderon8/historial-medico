@@ -1,7 +1,6 @@
 // What each section stores (form fields) and how its records are shown.
 import { db, doctorOf, doctorName, patchItem, toast, openSheet } from './db.svelte.js';
 import { todayStr, nowTime, daysTo, rel, dateLong, dateMed, dateShort, time12, monthLabel, addDays, parseD, fmtDate } from './format.js';
-import { downloadIcs } from './ics.js';
 
 export const COLORS = ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c7)'];
 export const tintOf = (doctorId) => {
@@ -64,19 +63,6 @@ export const horasDe = (m) => {
 export const tomaText = (m) =>
   m.hora || m.cada ? join(cadaLabel(m.cada), m.hora && (m.cada ? `desde ${time12(m.hora)}` : time12(m.hora))) : join(m.frecuencia, m.horario);
 const TIPO_DOC = { analisis: ['flask', 'Análisis'], receta: ['receta', 'Receta'], imagen: ['scan', 'Imagen'], informe: ['file-text', 'Informe'], factura: ['receipt', 'Factura'], otro: ['clip', 'Otro'] };
-
-export function citaIcs(c) {
-  const doc = doctorOf(c.doctor);
-  downloadIcs({
-    id: c.id,
-    title: `Cita: ${doc?.nombre || c.motivo || 'médico'}`,
-    date: c.fecha, time: c.hora, minutes: 60,
-    location: c.lugar || '',
-    notes: join(c.motivo, c.preguntas && `Preguntas:\n${c.preguntas}`),
-    alarms: [1440, 120]
-  });
-  toast('Abre el archivo para agregarlo a tu calendario');
-}
 
 export function nextDate(s, rep) {
   const d = parseD(s);
@@ -265,7 +251,6 @@ export const SCHEMAS = {
     ],
     actions: (e) => [
       EST_PEND(e) && !e.fecha && { icon: 'calendar', label: 'Poner fecha', run: () => openSheet('estudios', e) },
-      EST_PEND(e) && e.fecha && { icon: 'calendar-add', label: 'A mi calendario', run: () => downloadIcs({ id: e.id, title: `Estudio: ${e.nombre}`, date: e.fecha, time: e.hora, notes: e.preparacion ? `Preparación: ${e.preparacion}` : '', alarms: [1440, 60] }) },
       EST_PEND(e) && { icon: 'check', label: 'Ya me lo hice', run: () => patchItem('estudios', e.id, { estado: 'realizado', fecha: e.fecha || todayStr() }) },
       !EST_PEND(e) && !e.fileId && { icon: 'file', label: 'Subir resultado', run: () => openSheet('estudios', e) }
     ]
@@ -382,7 +367,6 @@ export const SCHEMAS = {
     actions: (r) => [
       !r.hecho && { icon: 'check', label: r.repetir ? 'Hecho (siguiente)' : 'Hecho', run: () => completeReminder(r) },
       r.hecho && { icon: 'left', label: 'Marcar pendiente', run: () => patchItem('recordatorios', r.id, { hecho: false }) },
-      r.fecha && { icon: 'calendar-add', label: 'A mi calendario', run: () => downloadIcs({ id: r.id, title: r.titulo, date: r.fecha, time: r.hora, minutes: 15, notes: r.notas, repeat: r.repetir, alarms: [0] }) }
     ]
   },
 
